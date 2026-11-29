@@ -1,6 +1,13 @@
 {
   "errors": [
+    ["scripts/lint-unused-directives", "contract", "lint"],
+    ["scripts/lint-unused-directives", "cli", "lint"],
     ["scripts/lint-type-aware", "docs", "lint:oxlint"],
+    ["scripts/lint-unused-directives", "docs", "lint:oxlint"],
+    ["scripts/lint-unused-directives", "api", "lint"],
+    ["scripts/lint-unused-directives", "mcp", "lint"],
+    ["scripts/lint-unused-directives", "router", "lint"],
+    ["scripts/lint-unused-directives", "iac", "lint"],
     ["pins/exact", "docs", null],
     ["pins/bunfig", "bunfig.toml", null]
   ],

@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { check, type Result } from "../src/check.ts";
+import { check } from "../src/check.ts";
+import type { Result } from "../src/check.ts";
 import type { StandardConfig } from "../src/config.ts";
 
 const fixtures = join(import.meta.dir, "fixtures");
@@ -50,6 +51,9 @@ describe("drift fixtures", () => {
         ["deploy/same-target", ".", null],
         ["deploy/no-checks", ".", "deploy"],
         ["pins/bun-types", ".", null],
+        ["pins/toolchain-deps", ".", null],
+        ["lint/preset", "oxlint.config.ts", null],
+        ["lint/anti-slop-remainder", "tools/oxlint/anti-slop", null],
         ["tsconfig/no-ignore-effect-warnings", "tsconfig.json", null],
         ["workflows/ci-reference", ".github/workflows/ci.yml", null],
         ["workflows/ci-reference", ".github/workflows/ci.yml", null],
@@ -77,6 +81,16 @@ describe("drift fixtures", () => {
     expect(messages).toContain("jobs.check.timeout-minutes: expected 15, got 20");
   });
 
+  test("lint drift names the preset, the extends and the edited remainder", async () => {
+    const result = await run(join(fixtures, "drift-package"));
+    const message = (rule: string) => result.errors.find((f) => f.rule === rule)?.message;
+    expect(message("pins/toolchain-deps")).toBe(
+      "root `devDependencies` lacks `@cloudflare/oxlint-config`",
+    );
+    expect(message("lint/preset")).toStartWith("uses `extends`");
+    expect(message("lint/anti-slop-remainder")).toStartWith("differs from the remainder");
+  });
+
   test("workspace", async () => {
     const result = await run(join(fixtures, "drift-workspace"));
     expect(sorted(rows(result.errors))).toEqual(
@@ -90,6 +104,7 @@ describe("drift fixtures", () => {
         ["scripts/no-bunx", ".", "typecheck"],
         ["scripts/no-hooks", "app", "prebuild"],
         ["scripts/check-read-only", "app", "lint"],
+        ["scripts/lint-unused-directives", "app", "lint"],
         ["scripts/no-root-shortcuts", ".", "test:app"],
         ["scripts/ci-build", ".", "ci:build"],
         ["scripts/ci-build", "app", "ci:build"],

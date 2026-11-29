@@ -87,27 +87,28 @@ A package is a workspace package in a workspace repo, or the root in a single-pa
 
 ### Scripts
 
-| Rule                            | Checks                                                                                                                                                                                                                        |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/required`              | Every package has `check`, `fix`, `lint`, `lint:fix`, `format`, `format:check` and `typecheck`. A workspace root also has `test`.                                                                                             |
-| `scripts/check-body`            | A package's `check` is `bun run lint && bun run format:check && bun run typecheck && bun run test` (`test` only if it has one), followed only by `bun run <thing>:check`.                                                     |
-| `scripts/check-read-only`       | Nothing reached from any `check`, following `bun run`, `--cwd` and `--workspaces`, writes files: no `--fix`, `--write`, bare `oxfmt` or `vp fmt`.                                                                             |
-| `scripts/check-runs-own-checks` | Every `<thing>:check` script is reached from that package's `check`.                                                                                                                                                          |
-| `scripts/no-bare-bun-test`      | Only `test` and `test:*` call `bun test`; aggregates call `bun run test`.                                                                                                                                                     |
-| `scripts/fix-body`              | `fix` is `bun run lint:fix && bun run format`.                                                                                                                                                                                |
-| `scripts/fix-pairs`             | Every `lint*:fix` is its `lint*` with `--fix`, or calls the `:fix` variants.                                                                                                                                                  |
-| `scripts/format-pair`           | `format:check` is `format` in check mode (`--check` in place of `--write`, or appended).                                                                                                                                      |
-| `scripts/lint-type-aware`       | Every `oxlint` reached from `lint` in an `oxc` or `astro` package passes `--type-aware --type-check`.                                                                                                                         |
-| `scripts/lint-body`             | An Astro package's `lint` is `bun run lint:oxlint && bun run lint:astro && bun run lint:docs`.                                                                                                                                |
-| `scripts/typecheck`             | `typecheck` is the toolchain's command.                                                                                                                                                                                       |
-| `scripts/test-runs-once`        | `test` does not start watch mode: `vitest run`, not `vitest`.                                                                                                                                                                 |
-| `scripts/root-fan-out`          | Each root verb fans out with `bun run --workspaces`; `check` without `--if-present`, the others with it. Only a repo-wide prerequisite such as `bun run build:types` may run before the fan-out. Every package has a `check`. |
-| `scripts/no-global-suffix`      | No script name ends in `:global`.                                                                                                                                                                                             |
-| `scripts/no-root-shortcuts`     | No root script is only `bun run --cwd <pkg> <script>`, except `dev` and the deploy scripts.                                                                                                                                   |
-| `scripts/no-filter`             | No `bun run --filter`: it does not pass stdin.                                                                                                                                                                                |
-| `scripts/no-bunx`               | No `bunx` or `bun x`.                                                                                                                                                                                                         |
-| `scripts/no-hooks`              | No `pre<script>` hooks beside `prepare`.                                                                                                                                                                                      |
-| `scripts/ci-build`              | The root `ci:build` is `bun run check` or `bun run check && bun run build`, it exists when `ci:deploy` does, and no package has one.                                                                                          |
+| Rule                             | Checks                                                                                                                                                                                                                        |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/required`               | Every package has `check`, `fix`, `lint`, `lint:fix`, `format`, `format:check` and `typecheck`. A workspace root also has `test`.                                                                                             |
+| `scripts/check-body`             | A package's `check` is `bun run lint && bun run format:check && bun run typecheck && bun run test` (`test` only if it has one), followed only by `bun run <thing>:check`.                                                     |
+| `scripts/check-read-only`        | Nothing reached from any `check`, following `bun run`, `--cwd` and `--workspaces`, writes files: no `--fix`, `--write`, bare `oxfmt` or `vp fmt`.                                                                             |
+| `scripts/check-runs-own-checks`  | Every `<thing>:check` script is reached from that package's `check`.                                                                                                                                                          |
+| `scripts/no-bare-bun-test`       | Only `test` and `test:*` call `bun test`; aggregates call `bun run test`.                                                                                                                                                     |
+| `scripts/fix-body`               | `fix` is `bun run lint:fix && bun run format`.                                                                                                                                                                                |
+| `scripts/fix-pairs`              | Every `lint*:fix` is its `lint*` with `--fix`, or calls the `:fix` variants.                                                                                                                                                  |
+| `scripts/format-pair`            | `format:check` is `format` in check mode (`--check` in place of `--write`, or appended).                                                                                                                                      |
+| `scripts/lint-type-aware`        | Every `oxlint` reached from `lint` in an `oxc` or `astro` package passes `--type-aware --type-check`.                                                                                                                         |
+| `scripts/lint-unused-directives` | In a workspace repo, every `oxlint` reached from a workspace package's `lint` passes `--report-unused-disable-directives-severity=error`. The preset's `reportUnusedDisableDirectives` is a root-only option.                 |
+| `scripts/lint-body`              | An Astro package's `lint` is `bun run lint:oxlint && bun run lint:astro && bun run lint:docs`.                                                                                                                                |
+| `scripts/typecheck`              | `typecheck` is the toolchain's command.                                                                                                                                                                                       |
+| `scripts/test-runs-once`         | `test` does not start watch mode: `vitest run`, not `vitest`.                                                                                                                                                                 |
+| `scripts/root-fan-out`           | Each root verb fans out with `bun run --workspaces`; `check` without `--if-present`, the others with it. Only a repo-wide prerequisite such as `bun run build:types` may run before the fan-out. Every package has a `check`. |
+| `scripts/no-global-suffix`       | No script name ends in `:global`.                                                                                                                                                                                             |
+| `scripts/no-root-shortcuts`      | No root script is only `bun run --cwd <pkg> <script>`, except `dev` and the deploy scripts.                                                                                                                                   |
+| `scripts/no-filter`              | No `bun run --filter`: it does not pass stdin.                                                                                                                                                                                |
+| `scripts/no-bunx`                | No `bunx` or `bun x`.                                                                                                                                                                                                         |
+| `scripts/no-hooks`               | No `pre<script>` hooks beside `prepare`.                                                                                                                                                                                      |
+| `scripts/ci-build`               | The root `ci:build` is `bun run check` or `bun run check && bun run build`, it exists when `ci:deploy` does, and no package has one.                                                                                          |
 
 ### Deploy
 
@@ -123,15 +124,26 @@ These apply to `plan`, `deploy`, `ci:deploy` and `destroy` commands that run `al
 
 ### Pins
 
-| Rule                   | Checks                                                                                                                                                         |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pins/package-manager` | The root `packageManager` is `bun@<exact>`.                                                                                                                    |
-| `pins/exact`           | Every catalog entry and dependency is an exact version (`npm:` aliases and SHA-pinned git URLs included), and every `catalog:` reference resolves.             |
-| `pins/use-catalog`     | In a workspace repo, a dependency that a root catalog lists uses `catalog:`.                                                                                   |
-| `pins/toolchain-deps`  | The root has `@effect/tsgo`, `@oxlint/plugins`, `oxfmt`, `oxlint` and `tsrs`; nothing has `oxlint-tsgolint`; only Astro and Pulumi packages have `typescript`. |
-| `pins/bun-types`       | `bun-types` or `@types/bun` is the `packageManager` version.                                                                                                   |
-| `pins/prepare`         | The root `prepare` is `effect-tsgo patch --no-typescript --tsrs --oxlint`.                                                                                     |
-| `pins/bunfig`          | `bunfig.toml` exists, sets `minimumReleaseAge` to at least 86400, and excludes `@effect/tsgo`, its seven platform packages and `@jfalava/*`.                   |
+| Rule                   | Checks                                                                                                                                                                                      |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pins/package-manager` | The root `packageManager` is `bun@<exact>`.                                                                                                                                                 |
+| `pins/exact`           | Every catalog entry and dependency is an exact version (`npm:` aliases and SHA-pinned git URLs included), and every `catalog:` reference resolves.                                          |
+| `pins/use-catalog`     | In a workspace repo, a dependency that a root catalog lists uses `catalog:`.                                                                                                                |
+| `pins/toolchain-deps`  | The root has `@cloudflare/oxlint-config`, `@effect/tsgo`, `@oxlint/plugins`, `oxfmt`, `oxlint` and `tsrs`; nothing has `oxlint-tsgolint`; only Astro and Pulumi packages have `typescript`. |
+| `pins/bun-types`       | `bun-types` or `@types/bun` is the `packageManager` version.                                                                                                                                |
+| `pins/prepare`         | The root `prepare` is `effect-tsgo patch --no-typescript --tsrs --oxlint`.                                                                                                                  |
+| `pins/bunfig`          | `bunfig.toml` exists, sets `minimumReleaseAge` to at least 86400, and excludes `@effect/tsgo`, its seven platform packages and `@jfalava/*`.                                                |
+
+### Lint
+
+Every repo lints over [`@cloudflare/oxlint-config`](https://www.npmjs.com/package/@cloudflare/oxlint-config). The anti-slop rules it does not carry are vendored in `tools/oxlint/anti-slop`, the same in every repo; `reference/anti-slop` in this package is that copy.
+
+| Rule                       | Checks                                                                                                                                                                                                                                                           |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lint/preset`              | The root `oxlint.config.ts` imports `@cloudflare/oxlint-config`, splits off its root-only `options` (`const { options: presetOptions, ...preset } = cloudflare`) and spreads them back, and sets `categories.correctness`. No `oxlint.config.ts` uses `extends`. |
+| `lint/anti-slop-remainder` | `tools/oxlint/anti-slop` has the same files and bytes as `reference/anti-slop` (SHA-256 over paths and contents), and the root `oxlint.config.ts` and oxfmt config ignore it (`"tools/**"` or `"tools/oxlint/anti-slop/**"`).                                    |
+
+To update a repo's remainder, copy `node_modules/@jfalava/ts-standard/reference/anti-slop` over `tools/oxlint/anti-slop`.
 
 ### tsconfig
 

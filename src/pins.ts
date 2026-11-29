@@ -2,12 +2,20 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import type { Finding } from "./finding.ts";
-import { catalogs, type Pkg, readJsonc, type Repo } from "./repo.ts";
+import { catalogs, readJsonc } from "./repo.ts";
+import type { Pkg, Repo } from "./repo.ts";
 
 const EXACT = /^(npm:(@[\w.-]+\/)?[\w.-]+@)?\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/;
 const PINNED_GIT = /^(github:|git\+[a-z]+:\/\/|https:\/\/github\.com\/)[^#]+#[0-9a-f]{40}$/;
 const PREPARE = "effect-tsgo patch --no-typescript --tsrs --oxlint";
-const ROOT_TOOLS = ["@effect/tsgo", "@oxlint/plugins", "oxfmt", "oxlint", "tsrs"];
+const ROOT_TOOLS = [
+  "@cloudflare/oxlint-config",
+  "@effect/tsgo",
+  "@oxlint/plugins",
+  "oxfmt",
+  "oxlint",
+  "tsrs",
+];
 const TSGO_PLATFORMS = [
   "darwin-arm64",
   "darwin-x64",
@@ -37,26 +45,30 @@ export const pinRules = (repo: Repo): Finding[] => {
     out.push({ rule, where, script, message });
 
   const pm = root.json.packageManager;
-  if (typeof pm !== "string" || !/^bun@\d+\.\d+\.\d+$/.test(pm))
+  if (typeof pm !== "string" || !/^bun@\d+\.\d+\.\d+$/.test(pm)) {
     f(
       "pins/package-manager",
       ".",
       `\`packageManager\` must be \`bun@<exact>\`; got ${JSON.stringify(pm)}`,
     );
+  }
   const bunVersion = typeof pm === "string" ? pm.slice(4) : undefined;
 
   for (const [name, entries] of cats) {
     for (const [dep, spec] of Object.entries(entries)) {
-      if (!EXACT.test(spec) && !PINNED_GIT.test(spec))
+      if (!EXACT.test(spec) && !PINNED_GIT.test(spec)) {
         f(
           "pins/exact",
           ".",
           `catalog \`${name || "default"}\`: \`${dep}\` is \`${spec}\`, not an exact version`,
         );
+      }
     }
   }
   const resolve = (dep: string, spec: string): string | undefined => {
-    if (!spec.startsWith("catalog:")) return spec;
+    if (!spec.startsWith("catalog:")) {
+      return spec;
+    }
     return cats.get(spec.slice(8))?.[dep];
   };
   const catalogued = new Set([...cats.values()].flatMap((e) => Object.keys(e)));
@@ -64,8 +76,9 @@ export const pinRules = (repo: Repo): Finding[] => {
   for (const pkg of [root, ...repo.workspaces]) {
     for (const [dep, spec] of depsOf(pkg)) {
       if (spec.startsWith("catalog:")) {
-        if (resolve(dep, spec) === undefined)
+        if (resolve(dep, spec) === undefined) {
           f("pins/exact", pkg.dir, `\`${dep}\`: \`${spec}\` has no entry for it`);
+        }
       } else if (spec.startsWith("workspace:")) {
         continue;
       } else if (!EXACT.test(spec) && !PINNED_GIT.test(spec)) {
@@ -77,12 +90,13 @@ export const pinRules = (repo: Repo): Finding[] => {
           `\`${dep}\` is in a root catalog; use \`catalog:\` instead of \`${spec}\``,
         );
       }
-      if (dep === "oxlint-tsgolint")
+      if (dep === "oxlint-tsgolint") {
         f(
           "pins/toolchain-deps",
           pkg.dir,
           "`oxlint-tsgolint` is not used: tsrs serves type-aware lint",
         );
+      }
       if (dep === "typescript" && pkg.toolchain !== "astro" && pkg.toolchain !== "pulumi") {
         f(
           "pins/toolchain-deps",
@@ -92,22 +106,25 @@ export const pinRules = (repo: Repo): Finding[] => {
       }
       if ((dep === "bun-types" || dep === "@types/bun") && bunVersion !== undefined) {
         const v = resolve(dep, spec);
-        if (v !== bunVersion)
+        if (v !== bunVersion) {
           f(
             "pins/bun-types",
             pkg.dir,
             `\`${dep}\` is ${v}, \`packageManager\` is bun@${bunVersion}`,
           );
+        }
       }
     }
   }
   const rootDev = root.json.devDependencies ?? {};
   for (const tool of ROOT_TOOLS) {
-    if (rootDev[tool] === undefined)
+    if (rootDev[tool] === undefined) {
       f("pins/toolchain-deps", ".", `root \`devDependencies\` lacks \`${tool}\``);
+    }
   }
-  if (root.scripts.prepare !== PREPARE)
+  if (root.scripts.prepare !== PREPARE) {
     f("pins/prepare", ".", `expected \`${PREPARE}\`; got \`${root.scripts.prepare}\``, "prepare");
+  }
 
   // bunfig.toml
   const bunfigPath = join(repo.root, "bunfig.toml");
@@ -115,7 +132,7 @@ export const pinRules = (repo: Repo): Finding[] => {
     f("pins/bunfig", ".", "no `bunfig.toml`");
   } else {
     const install: any = (Bun.TOML.parse(readFileSync(bunfigPath, "utf8")) as any).install ?? {};
-    if (typeof install.minimumReleaseAge !== "number" || install.minimumReleaseAge < 86400) {
+    if (typeof install.minimumReleaseAge !== "number" || install.minimumReleaseAge < 86_400) {
       f(
         "pins/bunfig",
         "bunfig.toml",
@@ -125,10 +142,12 @@ export const pinRules = (repo: Repo): Finding[] => {
     const excludes: string[] = install.minimumReleaseAgeExcludes ?? [];
     const missing = ["@effect/tsgo", ...TSGO_PLATFORMS].filter((p) => !excludes.includes(p));
     // This package ships from the same scope; without it a new release waits a day to install.
-    if (!excludes.includes("@jfalava/*") && !excludes.includes("@jfalava/ts-standard"))
+    if (!excludes.includes("@jfalava/*") && !excludes.includes("@jfalava/ts-standard")) {
       missing.push("@jfalava/*");
-    if (missing.length > 0)
+    }
+    if (missing.length > 0) {
       f("pins/bunfig", "bunfig.toml", `\`minimumReleaseAgeExcludes\` lacks ${missing.join(", ")}`);
+    }
   }
 
   out.push(...tsconfigRules(repo));
@@ -158,27 +177,31 @@ const tsconfigRules = (repo: Repo): Finding[] => {
   }
   const base: any = readJsonc(basePath);
   const co = base.compilerOptions ?? {};
-  if (base.$schema !== "./node_modules/@effect/tsgo/schema.json")
+  if (base.$schema !== "./node_modules/@effect/tsgo/schema.json") {
     out.push({
       rule: "tsconfig/base",
       where: baseName,
       message: "`$schema` must be `./node_modules/@effect/tsgo/schema.json`",
     });
-  if (!pluginEntry(base))
+  }
+  if (!pluginEntry(base)) {
     out.push({
       rule: "tsconfig/effect-plugin",
       where: baseName,
       message: "no `@effect/language-service` plugin entry; Effect diagnostics are off",
     });
-  if (co.noEmit !== true)
+  }
+  if (co.noEmit !== true) {
     out.push({ rule: "tsconfig/no-emit", where: baseName, message: "`noEmit` must be true" });
+  }
   for (const flag of ["strict", "noUncheckedIndexedAccess"]) {
-    if (co[flag] !== true)
+    if (co[flag] !== true) {
       out.push({
         rule: "tsconfig/strict-in-base",
         where: baseName,
         message: `\`${flag}\` must be true in the base`,
       });
+    }
   }
   for (const path of tsconfigsOf(repo)) {
     const rel = relative(repo.root, path);
@@ -191,43 +214,51 @@ const tsconfigRules = (repo: Repo): Finding[] => {
       });
     }
   }
-  if (!repo.isWorkspace) return out;
+  if (!repo.isWorkspace) {
+    return out;
+  }
   for (const pkg of repo.workspaces) {
-    if (pkg.toolchain === "astro" || pkg.toolchain === "pulumi") continue;
+    if (pkg.toolchain === "astro" || pkg.toolchain === "pulumi") {
+      continue;
+    }
     const p = join(pkg.abs, "tsconfig.json");
     if (!existsSync(p)) {
       out.push({ rule: "tsconfig/extends-base", where: pkg.dir, message: "no `tsconfig.json`" });
       continue;
     }
     const ts: any = readJsonc(p);
-    const ext = [ts.extends ?? []].flat();
+    const ext = new Set([ts.extends ?? []].flat());
     const want = relative(pkg.abs, basePath);
-    if (!ext.includes(want) && !ext.includes(`./${want}`))
+    if (!ext.has(want) && !ext.has(`./${want}`)) {
       out.push({
         rule: "tsconfig/extends-base",
         where: `${pkg.dir}/tsconfig.json`,
         message: `must extend \`${want}\``,
       });
+    }
     const set = STRICT_FLAGS.filter((k) => ts.compilerOptions?.[k] !== undefined);
-    if (set.length > 0)
+    if (set.length > 0) {
       out.push({
         rule: "tsconfig/strict-in-base",
         where: `${pkg.dir}/tsconfig.json`,
         message: `sets ${set.join(", ")}; strict flags belong in the base`,
       });
-    if (ts.compilerOptions?.plugins !== undefined)
+    }
+    if (ts.compilerOptions?.plugins !== undefined) {
       out.push({
         rule: "tsconfig/effect-plugin",
         where: `${pkg.dir}/tsconfig.json`,
         message: "overrides `plugins`; the Effect policy lives in the base",
       });
+    }
     const extra = readdirSync(pkg.abs).filter((n) => /^tsconfig\..+\.json$/.test(n));
-    if (extra.length > 0)
+    if (extra.length > 0) {
       out.push({
         rule: "tsconfig/one-per-package",
         where: pkg.dir,
         message: `${extra.join(", ")}: list tests in \`tsconfig.json\`'s \`include\` instead`,
       });
+    }
   }
   return out;
 };

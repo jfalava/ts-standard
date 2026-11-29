@@ -1,1 +1,6 @@
-{ "extends": "./tsconfig.json", "compilerOptions": { "plugins": [{ "name": "@effect/language-service", "ignoreEffectWarningsInTscExitCode": true }] } }
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "plugins": [{ "name": "@effect/language-service", "ignoreEffectWarningsInTscExitCode": true }]
+  }
+}

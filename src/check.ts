@@ -1,5 +1,6 @@
 import type { Exception, StandardConfig } from "./config.ts";
 import type { Finding } from "./finding.ts";
+import { lintRules } from "./lint.ts";
 import { pinRules } from "./pins.ts";
 import { loadRepo } from "./repo.ts";
 import { scriptRules } from "./scripts.ts";
@@ -29,12 +30,19 @@ const matches = (e: Exception, f: Finding): boolean =>
 /** Runs every rule against the repo at `root`. Reads files only. */
 export const check = (root: string, config: StandardConfig): Result => {
   const repo = loadRepo(root, config);
-  const findings = [...scriptRules(repo), ...pinRules(repo), ...workflowRules(repo)];
+  const findings = [
+    ...scriptRules(repo),
+    ...pinRules(repo),
+    ...lintRules(repo),
+    ...workflowRules(repo),
+  ];
   const exceptions = config.exceptions ?? [];
   const used = new Set<Exception>();
   const open = findings.filter((f) => {
     const e = exceptions.find((x) => matches(x, f));
-    if (e) used.add(e);
+    if (e) {
+      used.add(e);
+    }
     return !e;
   });
   const stale: Finding[] = exceptions

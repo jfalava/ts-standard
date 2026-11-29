@@ -77,8 +77,11 @@ export const loadRepo = (root: string, config: StandardConfig): Repo => {
 export const catalogs = (repo: Repo): Map<string, Record<string, string>> => {
   const ws = repo.rootPkg.json.workspaces ?? {};
   const out = new Map<string, Record<string, string>>();
-  if (ws.catalog) out.set("", ws.catalog);
-  for (const [name, entries] of Object.entries(ws.catalogs ?? {}))
+  if (ws.catalog) {
+    out.set("", ws.catalog);
+  }
+  for (const [name, entries] of Object.entries(ws.catalogs ?? {})) {
     out.set(name, entries as Record<string, string>);
+  }
   return out;
 };
