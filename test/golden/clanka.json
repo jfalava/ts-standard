@@ -1,19 +1,5 @@
 {
-  "errors": [
-    ["scripts/lint-unused-directives", "admin", "lint"],
-    ["scripts/lint-unused-directives", "docs", "lint:oxlint"],
-    ["scripts/lint-unused-directives", "iac", "lint"],
-    ["scripts/lint-unused-directives", "ingest", "lint"],
-    ["scripts/lint-unused-directives", "router", "lint"],
-    ["scripts/lint-unused-directives", "web", "lint"],
-    ["pins/exact", "docs", null],
-    ["pins/bunfig", "bunfig.toml", null],
-    ["lint/anti-slop", "oxlint.config.ts", null],
-    ["lint/anti-slop", "tools/oxlint/anti-slop", null],
-    ["workflows/hygiene", ".github/workflows/release.yml", null],
-    ["workflows/hygiene", ".github/workflows/release.yml", null],
-    ["workflows/hygiene", ".github/workflows/release.yml", null]
-  ],
+  "errors": [],
   "warnings": [],
   "excepted": 3
 }

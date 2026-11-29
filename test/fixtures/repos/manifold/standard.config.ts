@@ -1,5 +1,8 @@
-// The config manifold would add, from its README's "Exceptions to the scripts standard" and "CI and releases".
-export default {
+import { defineStandard } from "../../../../src/config.ts";
+
+// Where this repo differs from the TypeScript scripts and workflows standard; its README's
+// "Exceptions to the scripts standard" and "CI and releases" say why.
+export default defineStandard({
   toolchains: { docs: "astro" },
   ci: { ignoreRemove: ["**/README.md", ".github/dependabot.yml"] },
   exceptions: [
@@ -15,4 +18,4 @@ export default {
       why: "`build:types` emits the declarations the project references read; each package sets `noEmit`.",
     },
   ],
-};
+});

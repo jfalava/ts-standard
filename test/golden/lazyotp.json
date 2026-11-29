@@ -1,9 +1,5 @@
 {
-  "errors": [
-    ["pins/bunfig", "bunfig.toml", null],
-    ["lint/anti-slop", "oxlint.config.ts", null],
-    ["lint/anti-slop", "tools/oxlint/anti-slop", null]
-  ],
+  "errors": [],
   "warnings": [],
   "excepted": 0
 }
