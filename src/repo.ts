@@ -42,7 +42,11 @@ const expandWorkspaceGlobs = (root: string, patterns: readonly string[]): string
   for (const pattern of patterns) {
     if (pattern.endsWith("/*")) {
       const parent = pattern.slice(0, -2);
-      for (const entry of readdirSync(join(root, parent), { withFileTypes: true })) {
+      // Sorted: readdir order differs between filesystems, and findings follow this order.
+      const entries = readdirSync(join(root, parent), { withFileTypes: true }).toSorted((a, b) =>
+        a.name.localeCompare(b.name),
+      );
+      for (const entry of entries) {
         if (entry.isDirectory() && existsSync(join(root, parent, entry.name, "package.json"))) {
           dirs.push(`${parent}/${entry.name}`);
         }
