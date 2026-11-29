@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { check } from "../src/check.ts";
@@ -120,6 +121,25 @@ describe("drift fixtures", () => {
       ]),
     );
   });
+});
+
+// Bun matches minimumReleaseAgeExcludes by exact name, so the scope glob lets nothing through.
+test("pins/bunfig rejects the @jfalava/* glob", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "ts-standard-"));
+  cpSync(join(fixtures, "warn-only"), dir, { recursive: true });
+  const bunfig = join(dir, "bunfig.toml");
+  writeFileSync(
+    bunfig,
+    readFileSync(bunfig, "utf8").replace('"@jfalava/ts-standard"', '"@jfalava/*"'),
+  );
+  const result = await run(dir);
+  rmSync(dir, { recursive: true });
+  expect(result.errors.map((f) => [f.rule, f.message])).toEqual([
+    [
+      "pins/bunfig",
+      "`minimumReleaseAgeExcludes` lacks @jfalava/ts-standard (Bun ignores the `@jfalava/*` glob)",
+    ],
+  ]);
 });
 
 describe("severity", () => {
