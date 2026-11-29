@@ -217,7 +217,7 @@ describe("lint/anti-slop reads each linted package's resolved oxlint config", ()
       [".:anti-slop/no-module-mocking", "is not configured, so it never runs; turn it on"],
       [
         ".:anti-slop/require-safety-comment-for-type-assertion",
-        'is off with no pending count; turn it on, or list it as `"anti-slop/require-safety-comment-for-type-assertion": "off", // <findings>`',
+        'is `off` with no pending count; turn it on, or list it as `"anti-slop/require-safety-comment-for-type-assertion": "off", // <findings>`',
       ],
     ]);
     const pending = await variant(join("repos", "lazyotp"), (dir) =>
@@ -287,13 +287,41 @@ describe("lint/anti-slop reads each linted package's resolved oxlint config", ()
     const found = antiSlop(silent);
     expect(found.map(([where]) => where)).toEqual([".:anti-slop/no-module-mocking"]);
     expect(found[0]?.[1]).toMatch(
-      /^is off in `overrides\[\d+\]` \(\*\.test\.ts\) with no pending count; /,
+      /^is `off` in `overrides\[\d+\]` \(\*\.test\.ts\) with no pending count; /,
     );
     const pending = await variant(join("repos", "lazyotp"), (dir) =>
       replaceIn(
         join(dir, "oxlint.config.ts"),
         tests,
         `${tests}\n"anti-slop/no-module-mocking": "off", // 2\n`,
+      ),
+    );
+    expect(antiSlop(pending)).toEqual([]);
+  });
+
+  test("a kept rule at warn is quiet like off, at the top level and in overrides", async () => {
+    const config = (dir: string) => join(dir, "oxlint.config.ts");
+    const safety = '"anti-slop/require-safety-comment-for-type-assertion": "error",';
+    const tests = '"max-statements": "off",';
+    const warned = await variant(join("repos", "lazyotp"), (dir) => {
+      replaceIn(config(dir), safety, '"anti-slop/require-safety-comment-for-type-assertion": 1,');
+      replaceIn(config(dir), tests, `${tests} "anti-slop/no-module-mocking": ["warn"],`);
+    });
+    expect(antiSlop(warned)).toEqual([
+      [
+        ".:anti-slop/no-module-mocking",
+        'is `warn` in `overrides[6]` (*.test.ts) with no pending count; turn it on there, or list it as `"anti-slop/no-module-mocking": "off", // <findings>`',
+      ],
+      [
+        ".:anti-slop/require-safety-comment-for-type-assertion",
+        'is `1` with no pending count; turn it on, or list it as `"anti-slop/require-safety-comment-for-type-assertion": "off", // <findings>`',
+      ],
+    ]);
+    const pending = await variant(join("repos", "lazyotp"), (dir) =>
+      replaceIn(
+        config(dir),
+        safety,
+        '"anti-slop/require-safety-comment-for-type-assertion": "warn", // 3',
       ),
     );
     expect(antiSlop(pending)).toEqual([]);
@@ -334,6 +362,49 @@ describe("lint/anti-slop reads each linted package's resolved oxlint config", ()
     expect(rows(plugin.errors)).toEqual([
       ["lint/anti-slop", ".:anti-slop/require-safety-comment-for-type-assertion", null],
       ["standard/stale-exception", ".:anti-slop", null],
+    ]);
+  });
+});
+
+describe("lint/pending: a rule the repo sets to warn carries its count", () => {
+  const pending = (result: Result) =>
+    result.errors.filter((f) => f.rule === "lint/pending").map((f) => [f.where, f.message]);
+  const tests = '"max-statements": "off",';
+
+  // lazyotp's resolved config carries @effect/tsgo's warn-level diagnostics; only the repo's own
+  // warnings count, so the unchanged fixture has none.
+  test("a warn map hides pending work unless it counts its findings", async () => {
+    const config = (dir: string) => join(dir, "oxlint.config.ts");
+    expect(pending(await run(join(fixtures, "repos", "lazyotp")))).toEqual([]);
+    const silent = await variant(join("repos", "lazyotp"), (dir) =>
+      replaceIn(config(dir), tests, '"max-statements": "warn",'),
+    );
+    expect(pending(silent)).toEqual([
+      [
+        ".:max-statements",
+        'is `warn` in `overrides[6]` (*.test.ts) with no pending count; turn it on, or list it as `"max-statements": "warn", // <findings>`',
+      ],
+    ]);
+    const counted = await variant(join("repos", "lazyotp"), (dir) =>
+      replaceIn(config(dir), tests, '"max-statements": ["warn", { max: 30 }], // 12'),
+    );
+    expect(pending(counted)).toEqual([]);
+  });
+
+  test("an exception names the package and rule", async () => {
+    const edit = (where: string) => (dir: string) => {
+      replaceIn(join(dir, "oxlint.config.ts"), tests, '"max-statements": "warn",');
+      writeFileSync(
+        join(dir, "standard.config.ts"),
+        `export default { exceptions: [{ rule: "lint/pending", where: "${where}", why: "test" }] };`,
+      );
+    };
+    const exact = await variant(join("repos", "lazyotp"), edit(".:max-statements"));
+    expect([exact.errors, exact.excepted]).toEqual([[], 1]);
+    const broad = await variant(join("repos", "lazyotp"), edit("."));
+    expect(rows(broad.errors)).toEqual([
+      ["lint/pending", ".:max-statements", null],
+      ["standard/broad-exception", ".", null],
     ]);
   });
 });
