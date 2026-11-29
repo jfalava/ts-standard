@@ -72,9 +72,11 @@ const lintConfigOf = (repo: Repo, pkg: Pkg): string | undefined => {
 
 type JsPlugin = string | { readonly name: string; readonly specifier: string };
 type Level = "allow" | "off" | "warn" | "error" | "deny" | number;
+type Rules = Readonly<Partial<Record<string, Level | readonly [Level, ...unknown[]]>>>;
 interface Resolved {
   readonly jsPlugins?: readonly JsPlugin[];
-  readonly rules?: Readonly<Partial<Record<string, Level | readonly [Level, ...unknown[]]>>>;
+  readonly rules?: Rules;
+  readonly overrides?: readonly { readonly files?: readonly string[]; readonly rules?: Rules }[];
 }
 
 const specifierOf = (p: JsPlugin): string =>
@@ -102,8 +104,27 @@ const isOff = (value: Level | readonly [Level, ...unknown[]]): boolean => {
 };
 
 /**
+ * The repo files a config is built from: the config and every file it imports by relative path,
+ * such as a package config that spreads the root one.
+ */
+const sourcesOf = (path: string, seen = new Map<string, string>()): Map<string, string> => {
+  if (seen.has(path) || !existsSync(path)) {
+    return seen;
+  }
+  const text = readFileSync(path, "utf8");
+  seen.set(path, text);
+  for (const [, spec] of text.matchAll(/\bfrom\s+["'](\.{1,2}\/[^"']+)["']/g)) {
+    if (spec !== undefined) {
+      const target = resolve(dirname(path), spec);
+      sourcesOf(existsSync(target) ? target : `${target}.ts`, seen);
+    }
+  }
+  return seen;
+};
+
+/**
  * A rule kept off on purpose sits in a pending map with its finding count, as
- * `"anti-slop/x": "off", // 4`, in one of the repo's oxlint configs.
+ * `"anti-slop/x": "off", // 4`, in one of the files the package's config is built from.
  */
 const pendingIn = (texts: readonly string[], rule: string): boolean => {
   const id = rule.replaceAll("/", String.raw`\/`).replaceAll("-", String.raw`\-`);
@@ -112,21 +133,14 @@ const pendingIn = (texts: readonly string[], rule: string): boolean => {
 };
 
 /**
- * Loads each linted package's oxlint config, as oxlint would, and reads its `jsPlugins` and
- * top-level `rules`: the anti-slop plugin everywhere, the Effect plugin exactly where the
- * package depends on `effect`, and every rule of a loaded plugin on or pending.
+ * Loads each linted package's oxlint config, as oxlint would, and reads its `jsPlugins`, `rules`
+ * and `overrides`: the anti-slop plugin everywhere, the Effect plugin exactly where the package
+ * depends on `effect`, and every rule of a loaded plugin on or pending, overrides included.
  */
 const pluginRules = (repo: Repo): Finding[] => {
   const out: Finding[] = [];
   const f = (where: string, message: string) =>
     out.push({ rule: "lint/anti-slop", where, message });
-  const configs = new Set(
-    [repo.rootPkg, ...repo.workspaces].flatMap((pkg) => {
-      const path = join(pkg.abs, "oxlint.config.ts");
-      return existsSync(path) ? [path] : [];
-    }),
-  );
-  const texts = [...configs].map((path) => readFileSync(path, "utf8"));
   for (const pkg of [repo.rootPkg, ...repo.workspaces]) {
     const path = lintConfigOf(repo, pkg);
     if (path === undefined) {
@@ -141,30 +155,28 @@ const pluginRules = (repo: Repo): Finding[] => {
       f(pkg.dir, `could not load \`${relative(repo.root, path)}\`: ${String(error)}`);
       continue;
     }
-    if (!configs.has(path)) {
-      configs.add(path);
-      texts.push(readFileSync(path, "utf8"));
-    }
+    const texts = [...sourcesOf(path).values()];
     const effect = usesEffect(pkg);
     for (const plugin of [GENERIC, EFFECT]) {
+      const at = `${pkg.dir}:${plugin.name}`;
       const entry = loads(config, plugin);
       if (entry === undefined) {
         if (plugin === GENERIC) {
-          f(pkg.dir, `does not load \`${GENERIC.specifier}\``);
+          f(at, `does not load \`${GENERIC.specifier}\``);
         } else if (effect) {
-          f(pkg.dir, `depends on \`effect\` but does not load \`${EFFECT.specifier}\``);
+          f(at, `depends on \`effect\` but does not load \`${EFFECT.specifier}\``);
         }
         continue;
       }
       if (plugin === EFFECT && !effect) {
         f(
-          pkg.dir,
+          at,
           `loads \`${EFFECT.specifier}\` without depending on \`effect\`; its rules match code shape and report code that is not Effect`,
         );
         continue;
       }
       if (typeof entry !== "string" && entry.name !== plugin.name) {
-        f(pkg.dir, `loads \`${plugin.specifier}\` as "${entry.name}"; name it "${plugin.name}"`);
+        f(at, `loads \`${plugin.specifier}\` as "${entry.name}"; name it "${plugin.name}"`);
         continue;
       }
       for (const name of plugin.rules) {
@@ -177,6 +189,16 @@ const pluginRules = (repo: Repo): Finding[] => {
             `${pkg.dir}:${rule}`,
             `is off with no pending count; turn it on, or list it as \`"${rule}": "off", // <findings>\``,
           );
+        }
+        // An override that turns a kept rule off for some files is the same as turning it off.
+        for (const [i, override] of (config.overrides ?? []).entries()) {
+          const local = override.rules?.[rule];
+          if (local !== undefined && isOff(local) && !pendingIn(texts, rule)) {
+            f(
+              `${pkg.dir}:${rule}`,
+              `is off in \`overrides[${i}]\` (${(override.files ?? []).join(", ")}) with no pending count; turn it on there, or list it as \`"${rule}": "off", // <findings>\``,
+            );
+          }
         }
       }
     }

@@ -22,10 +22,19 @@ export interface Result {
   readonly excepted: number;
 }
 
+/** Its exceptions name one plugin or rule of one package and match it exactly, not by prefix. */
+const EXACT_RULES: ReadonlySet<string> = new Set(["lint/anti-slop"]);
+
 const matches = (e: Exception, f: Finding): boolean =>
   e.rule === f.rule &&
-  (e.where === undefined || e.where === f.where || f.where.startsWith(`${e.where}:`)) &&
+  (EXACT_RULES.has(e.rule)
+    ? e.where === f.where
+    : e.where === undefined || e.where === f.where || f.where.startsWith(`${e.where}:`)) &&
   (e.script === undefined || e.script === f.script);
+
+/** An exception for an exact rule that names no plugin or rule would excuse a whole package. */
+const isBroad = (e: Exception): boolean =>
+  EXACT_RULES.has(e.rule) && (e.where === undefined || !e.where.includes(":"));
 
 /** Runs every rule against the repo at `root`. Reads files only. */
 export const check = (root: string, config: StandardConfig): Result => {
@@ -36,7 +45,12 @@ export const check = (root: string, config: StandardConfig): Result => {
     ...lintRules(repo),
     ...workflowRules(repo),
   ];
-  const exceptions = config.exceptions ?? [];
+  const broad: Finding[] = (config.exceptions ?? []).filter(isBroad).map((e) => ({
+    rule: "standard/broad-exception",
+    where: e.where ?? "*",
+    message: `exception for \`${e.rule}\` must name a plugin or rule, as \`<package dir>:<plugin>\` or \`<package dir>:<plugin>/<rule>\``,
+  }));
+  const exceptions = (config.exceptions ?? []).filter((e) => !isBroad(e));
   const used = new Set<Exception>();
   const open = findings.filter((f) => {
     const e = exceptions.find((x) => matches(x, f));
@@ -55,7 +69,7 @@ export const check = (root: string, config: StandardConfig): Result => {
     }));
   return {
     repo: repo.name,
-    errors: [...open.filter((f) => severityOf(f.rule) === "error"), ...stale],
+    errors: [...open.filter((f) => severityOf(f.rule) === "error"), ...broad, ...stale],
     warnings: open.filter((f) => severityOf(f.rule) === "warn"),
     excepted: findings.length - open.length,
   };

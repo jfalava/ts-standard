@@ -1,5 +1,5 @@
 {
-  "errors": [["lint/anti-slop", "packages/json", null]],
+  "errors": [["lint/anti-slop", "packages/json:anti-slop-effect", null]],
   "warnings": [],
   "excepted": 2
 }
