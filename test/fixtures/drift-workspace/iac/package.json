@@ -1,0 +1,15 @@
+{
+  "name": "iac",
+  "scripts": {
+    "ci:deploy": "alchemy deploy --stage prod",
+    "deploy": "alchemy deploy",
+    "destroy": "alchemy destroy --stage dev",
+    "fix": "bun run lint:fix && bun run format",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "lint": "oxlint --type-aware --type-check",
+    "lint:fix": "oxlint --type-aware --type-check --fix",
+    "plan": "alchemy deploy --dry-run --stage prod",
+    "typecheck": "effect-tsgo tsrs --noEmit"
+  }
+}

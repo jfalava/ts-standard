@@ -1,0 +1,9 @@
+{
+  "errors": [
+    ["pins/exact", "docs", null],
+    ["pins/bunfig", "bunfig.toml", null],
+    ["tsconfig/strict-in-base", "admin/tsconfig.json", null]
+  ],
+  "warnings": [],
+  "excepted": 2
+}

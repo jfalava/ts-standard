@@ -1,0 +1,39 @@
+{
+  "name": "@manifold/api",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "check": "bun run lint && bun run format:check && bun run typecheck && bun run test",
+    "fix": "bun run lint:fix && bun run format",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "lint": "oxlint --type-aware --type-check --report-unused-disable-directives-severity=error",
+    "lint:fix": "oxlint --type-aware --type-check --report-unused-disable-directives-severity=error --fix",
+    "test": "vitest run",
+    "test:oauth": "vitest run test/oauth.test.ts",
+    "typecheck": "effect-tsgo tsrs --noEmit"
+  },
+  "dependencies": {
+    "@effect/platform-bun": "catalog:effect",
+    "@effect/platform-node": "catalog:effect",
+    "@manifold/canonical": "workspace:*",
+    "@manifold/contract": "workspace:*",
+    "@manifold/json": "workspace:*",
+    "@manifold/mangadex": "workspace:*",
+    "@manifold/paperback-runtime": "workspace:*",
+    "@manifold/tracker": "workspace:*",
+    "effect": "catalog:effect",
+    "hono": "catalog:cloudflare"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "catalog:cloudflare",
+    "bun-types": "catalog:types",
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261012.0-beta",
+    "oxfmt": "catalog:build",
+    "oxlint": "catalog:build",
+    "tsrs": "catalog:build",
+    "vitest": "catalog:build"
+  }
+}

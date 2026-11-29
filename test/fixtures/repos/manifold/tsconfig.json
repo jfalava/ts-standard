@@ -1,0 +1,14 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./packages/json" },
+    { "path": "./packages/canonical" },
+    { "path": "./packages/mangadex" },
+    { "path": "./packages/contract" },
+    { "path": "./packages/paperback-runtime" },
+    { "path": "./tracker" },
+    { "path": "./api" },
+    { "path": "./router" },
+    { "path": "./cli" }
+  ]
+}

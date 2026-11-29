@@ -1,0 +1,37 @@
+{
+  "name": "drift-workspace",
+  "private": true,
+  "workspaces": {
+    "packages": ["app", "iac"],
+    "catalogs": {
+      "build": {
+        "@effect/tsgo": "0.74.1",
+        "@oxlint/plugins": "1.95.0",
+        "oxfmt": "^0.80.0",
+        "oxlint": "1.95.0",
+        "tsrs": "7.1.0-beta.tsrs5"
+      }
+    }
+  },
+  "scripts": {
+    "check": "bun run --workspaces --if-present check",
+    "ci:build": "bun run lint",
+    "fix": "bun run --workspaces --if-present fix",
+    "format": "bun run --workspaces --if-present format",
+    "format:check": "bun run --workspaces --if-present format:check",
+    "lint": "bun run --workspaces --if-present lint",
+    "lint:global": "bun run --filter '*' lint",
+    "prepare": "effect-tsgo patch --no-typescript --tsrs --oxlint",
+    "test": "bun run --workspaces --if-present test",
+    "test:app": "bun run --cwd app test",
+    "typecheck": "bunx tsrs --noEmit"
+  },
+  "devDependencies": {
+    "@effect/tsgo": "catalog:build",
+    "@oxlint/plugins": "catalog:build",
+    "oxfmt": "catalog:build",
+    "oxlint": "catalog:build",
+    "tsrs": "catalog:build"
+  },
+  "packageManager": "bun@1.4.5"
+}

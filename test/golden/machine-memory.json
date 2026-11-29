@@ -1,0 +1,9 @@
+{
+  "errors": [
+    ["scripts/lint-type-aware", "docs", "lint:oxlint"],
+    ["pins/exact", "docs", null],
+    ["pins/bunfig", "bunfig.toml", null]
+  ],
+  "warnings": [],
+  "excepted": 0
+}

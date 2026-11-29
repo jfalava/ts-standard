@@ -1,0 +1,44 @@
+{
+  "name": "@jfalava/ts-standard",
+  "version": "0.1.0",
+  "description": "Checks a Bun repo against the TypeScript scripts and workflows standard: package.json scripts, pins, tsconfig and GitHub workflows.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jfalava/ts-standard.git"
+  },
+  "bin": {
+    "ts-standard": "./src/cli.ts"
+  },
+  "files": [
+    "src",
+    "reference"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/config.ts"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "check": "bun run lint && bun run format:check && bun run typecheck && bun run test && bun run standard:check",
+    "fix": "bun run lint:fix && bun run format",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "lint": "oxlint --type-aware --type-check",
+    "lint:fix": "oxlint --type-aware --type-check --fix",
+    "prepare": "effect-tsgo patch --no-typescript --tsrs --oxlint",
+    "standard:check": "bun src/cli.ts",
+    "test": "bun test",
+    "typecheck": "effect-tsgo tsrs --noEmit"
+  },
+  "devDependencies": {
+    "@effect/tsgo": "0.74.1",
+    "@oxlint/plugins": "1.95.0",
+    "bun-types": "1.4.5",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
+    "tsrs": "7.1.0-beta.tsrs5"
+  },
+  "packageManager": "bun@1.4.5"
+}

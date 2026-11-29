@@ -1,0 +1,39 @@
+{
+  "name": "@manifold/tracker",
+  "version": "0.1.0-r67",
+  "private": true,
+  "description": "Canonical registry and progress orchestration for native Paperback providers",
+  "type": "module",
+  "exports": {
+    "./catalog": "./src/catalog.ts"
+  },
+  "scripts": {
+    "bundle": "bun ../scripts/bundle-tracker.ts",
+    "bundle:debug": "bun ../scripts/bundle-tracker.ts --debug",
+    "check": "bun run lint && bun run format:check && bun run typecheck && bun run test",
+    "dev": "paperback-cli serve --watch",
+    "fix": "bun run lint:fix && bun run format",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "lint": "oxlint --type-aware --type-check --report-unused-disable-directives-severity=error",
+    "lint:fix": "oxlint --type-aware --type-check --report-unused-disable-directives-severity=error --fix",
+    "serve": "paperback-cli serve",
+    "test": "vitest run",
+    "typecheck": "effect-tsgo tsrs --noEmit"
+  },
+  "dependencies": {
+    "@manifold/canonical": "workspace:*",
+    "@manifold/json": "workspace:*",
+    "@manifold/mangadex": "workspace:*",
+    "@manifold/paperback-runtime": "workspace:*",
+    "@paperback/types": "catalog:paperback",
+    "effect": "catalog:effect"
+  },
+  "devDependencies": {
+    "@paperback/toolchain": "catalog:paperback",
+    "oxfmt": "catalog:build",
+    "oxlint": "catalog:build",
+    "tsrs": "catalog:build",
+    "vitest": "catalog:build"
+  }
+}

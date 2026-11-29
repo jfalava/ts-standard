@@ -1,0 +1,35 @@
+{
+  "name": "@clanka/iac",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "check": "bun run lint && bun run format:check && bun run typecheck && bun run test",
+    "ci:deploy": "CLANKA_DEPLOY_CONFIG=./clanka.production.deploy.json alchemy deploy --stage live_jfalava --yes",
+    "deploy": "CLANKA_DEPLOY_CONFIG=./clanka.production.deploy.json alchemy deploy --stage live_jfalava",
+    "destroy": "CLANKA_DEPLOY_CONFIG=./clanka.production.deploy.json alchemy destroy --stage live_jfalava",
+    "fix": "bun run lint:fix && bun run format",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "lint": "oxlint --type-aware --type-check",
+    "lint:fix": "oxlint --type-aware --type-check --fix",
+    "plan": "CLANKA_DEPLOY_CONFIG=./clanka.production.deploy.json alchemy plan --stage live_jfalava",
+    "test": "vitest run",
+    "typecheck": "effect-tsgo tsrs --noEmit"
+  },
+  "dependencies": {
+    "@alchemy.run/cloudflare": "catalog:iac",
+    "@effect/platform-bun": "catalog:effect",
+    "@effect/platform-node": "catalog:effect",
+    "alchemy": "catalog:iac",
+    "effect": "catalog:effect"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "catalog:types",
+    "@types/node": "catalog:types",
+    "oxfmt": "catalog:build",
+    "oxlint": "catalog:build",
+    "tsrs": "catalog:build",
+    "vitest": "catalog:build"
+  }
+}

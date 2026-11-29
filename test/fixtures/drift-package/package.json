@@ -1,0 +1,43 @@
+{
+  "name": "lazyotp",
+  "version": "0.4.1",
+  "private": true,
+  "bin": {
+    "lazyotp": "./index.ts"
+  },
+  "type": "module",
+  "module": "index.ts",
+  "scripts": {
+    "build": "mkdir -p dist && bun build --compile index.ts --outfile dist/lazyotp",
+    "build:all": "bun run build:darwin-arm64 && bun run build:linux-x64 && bun run build:linux-arm64 && bun run build:windows-x64",
+    "build:darwin-arm64": "mkdir -p dist && bun build --compile --target=bun-darwin-arm64 index.ts --outfile dist/lazyotp-darwin-arm64",
+    "build:linux-arm64": "mkdir -p dist && bun build --compile --target=bun-linux-arm64 index.ts --outfile dist/lazyotp-linux-arm64",
+    "build:linux-x64": "mkdir -p dist && bun build --compile --target=bun-linux-x64 index.ts --outfile dist/lazyotp-linux-x64",
+    "build:windows-x64": "mkdir -p dist && bun build --compile --target=bun-windows-x64 index.ts --outfile dist/lazyotp-windows-x64.exe",
+    "check": "bun run lint && bun run format:check && bun run typecheck && bun run test",
+    "fix": "bun run lint:fix && bun run format",
+    "format": "oxfmt",
+    "format:check": "oxfmt --list-different",
+    "lint": "oxlint --type-aware --type-check",
+    "lint:fix": "oxlint --type-aware --type-check --fix",
+    "prepare": "effect-tsgo patch --no-typescript --tsrs --oxlint",
+    "start": "bun run index.ts",
+    "test": "vitest",
+    "typecheck": "effect-tsgo tsrs --noEmit",
+    "plan": "alchemy plan --stage prod",
+    "deploy": "bun run check && alchemy deploy --stage dev --yes",
+    "ci:deploy": "alchemy deploy --stage prod",
+    "ci:build": "bun run check"
+  },
+  "devDependencies": {
+    "@effect/tsgo": "0.74.1",
+    "@oxlint/plugins": "1.95.0",
+    "@types/node": "26.6.7",
+    "bun-types": "1.4.4",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
+    "tsrs": "7.1.0-beta.tsrs5",
+    "vitest": "5.1.1"
+  },
+  "packageManager": "bun@1.4.5"
+}

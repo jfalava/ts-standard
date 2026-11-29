@@ -1,0 +1,11 @@
+{
+  "errors": [
+    ["pins/exact", "docs", null],
+    ["pins/bunfig", "bunfig.toml", null],
+    ["workflows/hygiene", ".github/workflows/release.yml", null],
+    ["workflows/hygiene", ".github/workflows/release.yml", null],
+    ["workflows/hygiene", ".github/workflows/release.yml", null]
+  ],
+  "warnings": [],
+  "excepted": 3
+}

@@ -1,0 +1,62 @@
+{
+  "name": "@machine-memory/docs",
+  "version": "0.28.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun run sync:mcp && astro build",
+    "check": "bun run lint && bun run format:check && bun run typecheck && bun run sync:mcp:check",
+    "dev": "astro dev --host",
+    "fix": "bun run lint:fix && bun run format",
+    "format": "prettier --write src && oxfmt",
+    "format:check": "prettier --check src && oxfmt --check",
+    "lint": "bun run lint:oxlint && bun run lint:astro && bun run lint:docs",
+    "lint:astro": "eslint \"src/**/*.astro\"",
+    "lint:astro:fix": "eslint \"src/**/*.astro\" --fix",
+    "lint:docs": "astro build --silent && nimbus-docs lint",
+    "lint:docs:fix": "astro build --silent && nimbus-docs lint --fix",
+    "lint:fix": "bun run lint:oxlint:fix && bun run lint:astro:fix && bun run lint:docs:fix",
+    "lint:oxlint": "oxlint src",
+    "lint:oxlint:fix": "oxlint src --fix",
+    "preview": "astro preview",
+    "preview:cf": "astro build && wrangler dev",
+    "sync:mcp": "bun scripts/sync-mcp-installer.ts",
+    "sync:mcp:check": "bun scripts/sync-mcp-installer.ts --check",
+    "typecheck": "astro check"
+  },
+  "dependencies": {
+    "@cloudflare/nimbus-docs": "0.20.0",
+    "@fontsource/google-sans-code": "5.3.2",
+    "@fontsource/ibm-plex-sans": "5.3.0",
+    "@iconify-json/ph": "1.2.2",
+    "astro": "7.4.12",
+    "astro-icon": "1.2.0",
+    "astro-og-canvas": "0.13.3",
+    "canvaskit-wasm": "0.42.0",
+    "clsx": "2.1.1",
+    "tailwind-merge": "3.7.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@tailwindcss/vite": "4.3.5",
+    "@typescript-eslint/parser": "8.72.2",
+    "cross-spawn": "7.0.6",
+    "eslint": "10.15.0",
+    "eslint-plugin-astro": "3.2.1",
+    "oxfmt": "catalog:build",
+    "oxlint": "catalog:build",
+    "pagefind": "1.6.0",
+    "prettier": "3.10.1",
+    "prettier-plugin-astro": "1.1.2",
+    "satteri": "^0.11.7",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3",
+    "wrangler": "catalog:build"
+  },
+  "optionalDependencies": {
+    "@bruits/satteri-darwin-arm64": "0.11.7",
+    "@bruits/satteri-linux-arm64-gnu": "0.11.7",
+    "@bruits/satteri-linux-x64-gnu": "0.11.7",
+    "@bruits/satteri-win32-x64-msvc": "0.11.7"
+  }
+}
