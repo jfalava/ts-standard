@@ -4,5 +4,5 @@
   "experimentalSortPackageJson": {
     "sortScripts": true
   },
-  "ignorePatterns": ["node_modules/**", "test/fixtures/**", "reference/anti-slop/**"]
+  "ignorePatterns": ["node_modules/**", "test/fixtures/**", "oxlint/**", "dist/**"]
 }

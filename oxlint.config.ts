@@ -6,9 +6,9 @@ import type { DummyRuleMap, OxlintConfig } from "oxlint";
 // @cloudflare/oxlint-config is the base. `options` is root-only, so it is added back below.
 const { options: presetOptions, ...preset } = cloudflare;
 
-// The anti-slop rules the preset does not carry. This package ships the copy every repo vendors
-// in tools/oxlint/anti-slop, so it lints with that copy.
-const antiSlop = new URL("./reference/anti-slop/", import.meta.url).pathname;
+// The anti-slop rules the preset does not carry. This package publishes them as
+// @jfalava/ts-standard/oxlint, built from oxlint/, so it lints with that source.
+const antiSlop = new URL("./oxlint/", import.meta.url).pathname;
 
 const plugins: NonNullable<OxlintConfig["plugins"]> = [
   ...(preset.plugins ?? []),
@@ -21,9 +21,6 @@ const plugins: NonNullable<OxlintConfig["plugins"]> = [
 
 const antiSlopRules: DummyRuleMap = {
   "anti-slop/no-module-mocking": "error",
-  "anti-slop/no-runtime-typeof": "error",
-  "anti-slop/no-shape-in-symbol-names": "error",
-  "anti-slop/no-unknown-parameters": "error",
   "anti-slop/require-safety-comment-for-type-assertion": "error",
 };
 
@@ -46,7 +43,6 @@ const pendingRules: DummyRuleMap = {
   "typescript/no-unsafe-call": "off", // 15
   "typescript/no-unsafe-member-access": "off", // 78
   "typescript/no-unsafe-return": "off", // 9
-  "anti-slop/no-runtime-typeof": "off", // 10
   "anti-slop/require-safety-comment-for-type-assertion": "off", // 6
   "quality/no-unknown-returns": "off", // 1
   "unicorn/consistent-function-scoping": "off", // 1
@@ -60,10 +56,10 @@ export default defineConfig({
   jsPlugins: [...(preset.jsPlugins ?? []), { name: "anti-slop", specifier: `${antiSlop}index.ts` }],
   categories: { correctness: "error" },
   env: { ...preset.env, builtin: true },
-  // Fixtures are copies of other repos' files, read as data; the remainder is vendored upstream
-  // code, as in every repo's "tools/oxlint/anti-slop/**". The fixtures also carry their repos'
-  // oxlint configs, so `bun run lint` passes `--disable-nested-config`.
-  ignorePatterns: [...preset.ignorePatterns, "test/fixtures/**", "reference/anti-slop/**"],
+  // Fixtures are copies of other repos' files, read as data; oxlint/ is upstream code, kept as
+  // upstream wrote it, and dist/ is its build. The fixtures also carry their repos' oxlint
+  // configs, so `bun run lint` passes `--disable-nested-config`.
+  ignorePatterns: [...preset.ignorePatterns, "test/fixtures/**", "oxlint/**", "dist/**"],
   overrides: [
     ...(preset.overrides ?? []),
     {
