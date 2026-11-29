@@ -9,7 +9,9 @@
     ["scripts/lint-unused-directives", "router", "lint"],
     ["scripts/lint-unused-directives", "iac", "lint"],
     ["pins/exact", "docs", null],
-    ["pins/bunfig", "bunfig.toml", null]
+    ["pins/bunfig", "bunfig.toml", null],
+    ["lint/anti-slop", "oxlint.config.ts", null],
+    ["lint/anti-slop", "tools/oxlint/anti-slop", null]
   ],
   "warnings": [],
   "excepted": 0

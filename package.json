@@ -1,7 +1,7 @@
 {
   "name": "@jfalava/ts-standard",
-  "version": "0.2.3",
-  "description": "Checks a Bun repo against the TypeScript scripts and workflows standard: package.json scripts, pins, tsconfig and GitHub workflows.",
+  "version": "0.3.0",
+  "description": "Checks a Bun repo against the TypeScript scripts and workflows standard: package.json scripts, pins, tsconfig, lint setup and GitHub workflows. Also ships the anti-slop oxlint plugins the standard uses.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -12,16 +12,22 @@
   },
   "files": [
     "src",
-    "reference"
+    "reference",
+    "dist",
+    "oxlint/LICENSE",
+    "oxlint/UPSTREAM.md"
   ],
   "type": "module",
   "exports": {
-    ".": "./src/config.ts"
+    ".": "./src/config.ts",
+    "./oxlint": "./dist/oxlint/index.js",
+    "./oxlint/effect": "./dist/oxlint/effect/index.js"
   },
   "publishConfig": {
     "access": "public"
   },
   "scripts": {
+    "build:oxlint": "bun build oxlint/index.ts oxlint/effect/index.ts --outdir dist/oxlint --target node --format esm --external @oxlint/plugins --banner '// anti-slop rules from github.com/dmmulroy/anti-slop, MIT, Copyright (c) 2026 Dillon Mulroy. See oxlint/LICENSE.'",
     "check": "bun run lint && bun run format:check && bun run typecheck && bun run test && bun run standard:check",
     "fix": "bun run lint:fix && bun run format",
     "format": "oxfmt",
@@ -41,6 +47,9 @@
     "oxfmt": "0.80.0",
     "oxlint": "1.95.0",
     "tsrs": "7.1.0-beta.tsrs5"
+  },
+  "peerDependencies": {
+    "@oxlint/plugins": "^1.95.0"
   },
   "packageManager": "bun@1.4.5"
 }

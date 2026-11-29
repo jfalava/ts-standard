@@ -54,7 +54,8 @@ describe("drift fixtures", () => {
         ["pins/bun-types", ".", null],
         ["pins/toolchain-deps", ".", null],
         ["lint/preset", "oxlint.config.ts", null],
-        ["lint/anti-slop-remainder", "tools/oxlint/anti-slop", null],
+        ["lint/anti-slop", "oxlint.config.ts", null],
+        ["lint/anti-slop", "tools/oxlint/anti-slop", null],
         ["tsconfig/no-ignore-effect-warnings", "tsconfig.json", null],
         ["workflows/ci-reference", ".github/workflows/ci.yml", null],
         ["workflows/ci-reference", ".github/workflows/ci.yml", null],
@@ -82,14 +83,17 @@ describe("drift fixtures", () => {
     expect(messages).toContain("jobs.check.timeout-minutes: expected 15, got 20");
   });
 
-  test("lint drift names the preset, the extends and the edited remainder", async () => {
+  test("lint drift names the preset, the extends and the vendored anti-slop copy", async () => {
     const result = await run(join(fixtures, "drift-package"));
     const message = (rule: string) => result.errors.find((f) => f.rule === rule)?.message;
     expect(message("pins/toolchain-deps")).toBe(
       "root `devDependencies` lacks `@cloudflare/oxlint-config`",
     );
     expect(message("lint/preset")).toStartWith("uses `extends`");
-    expect(message("lint/anti-slop-remainder")).toStartWith("differs from the remainder");
+    expect(result.errors.filter((f) => f.rule === "lint/anti-slop").map((f) => f.message)).toEqual([
+      "does not load the `@jfalava/ts-standard/oxlint` plugin",
+      "a vendored copy; load `@jfalava/ts-standard/oxlint` (and `@jfalava/ts-standard/oxlint/effect`) and delete it",
+    ]);
   });
 
   test("workspace", async () => {

@@ -136,14 +136,30 @@ These apply to `plan`, `deploy`, `ci:deploy` and `destroy` commands that run `al
 
 ### Lint
 
-Every repo lints over [`@cloudflare/oxlint-config`](https://www.npmjs.com/package/@cloudflare/oxlint-config). The anti-slop rules it does not carry are vendored in `tools/oxlint/anti-slop`, the same in every repo; `reference/anti-slop` in this package is that copy.
+Every repo lints over [`@cloudflare/oxlint-config`](https://www.npmjs.com/package/@cloudflare/oxlint-config). The [anti-slop](https://github.com/dmmulroy/anti-slop) rules it does not carry ship in this package as two oxlint JS plugins, built from `oxlint/` (MIT, Dillon Mulroy; see `oxlint/UPSTREAM.md`):
 
-| Rule                       | Checks                                                                                                                                                                                                                                                           |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lint/preset`              | The root `oxlint.config.ts` imports `@cloudflare/oxlint-config`, splits off its root-only `options` (`const { options: presetOptions, ...preset } = cloudflare`) and spreads them back, and sets `categories.correctness`. No `oxlint.config.ts` uses `extends`. |
-| `lint/anti-slop-remainder` | `tools/oxlint/anti-slop` has the same files and bytes as `reference/anti-slop` (SHA-256 over paths and contents), and the root `oxlint.config.ts` and oxfmt config ignore it (`"tools/**"` or `"tools/oxlint/anti-slop/**"`).                                    |
+| Specifier                            | Plugin name        | Rules                                                                                                                                              |
+| ------------------------------------ | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@jfalava/ts-standard/oxlint`        | `anti-slop`        | `no-module-mocking`, `require-safety-comment-for-type-assertion`                                                                                   |
+| `@jfalava/ts-standard/oxlint/effect` | `anti-slop-effect` | `no-manual-effect-error-tag`, `no-manual-tag-comparison`, `no-manual-tagged-construction`, `no-service-constructor-imports`, `prefer-effect-match` |
 
-To update a repo's remainder, copy `node_modules/@jfalava/ts-standard/reference/anti-slop` over `tools/oxlint/anti-slop`.
+Load them by absolute path, so a workspace config that spreads the root one resolves them the same; they need `@oxlint/plugins`, which `pins/toolchain-deps` already requires:
+
+```ts
+import { fileURLToPath } from "node:url";
+
+const antiSlop = fileURLToPath(import.meta.resolve("@jfalava/ts-standard/oxlint"));
+
+export default defineConfig({
+  jsPlugins: [...(preset.jsPlugins ?? []), { name: "anti-slop", specifier: antiSlop }],
+  // …
+});
+```
+
+| Rule             | Checks                                                                                                                                                                                                                                                           |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lint/preset`    | The root `oxlint.config.ts` imports `@cloudflare/oxlint-config`, splits off its root-only `options` (`const { options: presetOptions, ...preset } = cloudflare`) and spreads them back, and sets `categories.correctness`. No `oxlint.config.ts` uses `extends`. |
+| `lint/anti-slop` | The root `oxlint.config.ts` loads `@jfalava/ts-standard/oxlint`, and the repo no longer vendors `tools/oxlint/anti-slop`.                                                                                                                                        |
 
 ### tsconfig
 

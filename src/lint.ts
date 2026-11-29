@@ -1,35 +1,14 @@
-import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import type { Finding } from "./finding.ts";
 import type { Repo } from "./repo.ts";
 
 const PRESET = "@cloudflare/oxlint-config";
-const REMAINDER = "tools/oxlint/anti-slop";
-/** The anti-slop rules @cloudflare/oxlint-config does not carry, as every repo vendors them. */
-const REFERENCE_REMAINDER = join(import.meta.dir, "..", "reference", "anti-slop");
-const OXFMT_CONFIGS = ["oxfmt.config.ts", ".oxfmtrc.json", ".oxfmtrc.jsonc"];
-
-const filesUnder = (dir: string): string[] =>
-  readdirSync(dir, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => relative(dir, join(entry.parentPath, entry.name)))
-    .sort();
-
-/** SHA-256 over every file's relative path and bytes, in path order. */
-export const treeHash = (dir: string): string => {
-  const hash = createHash("sha256");
-  for (const file of filesUnder(dir)) {
-    hash.update(`${file}\0`);
-    hash.update(readFileSync(join(dir, file)));
-    hash.update("\0");
-  }
-  return hash.digest("hex");
-};
-
-const ignores = (text: string): boolean =>
-  /["'](tools\/\*\*|tools\/oxlint\/anti-slop\/\*\*)["']/.test(text);
+/** The anti-slop rules the preset does not carry, as this package publishes them. */
+const ANTI_SLOP = "@jfalava/ts-standard/oxlint";
+/** Where repos vendored those rules before this package published them. */
+const VENDORED = "tools/oxlint/anti-slop";
 
 export const lintRules = (repo: Repo): Finding[] => {
   const out: Finding[] = [];
@@ -62,12 +41,8 @@ export const lintRules = (repo: Repo): Finding[] => {
         "set `categories.correctness`; the preset turns the category off",
       );
     }
-    if (!ignores(text)) {
-      f(
-        "lint/anti-slop-remainder",
-        "oxlint.config.ts",
-        `\`ignorePatterns\` lacks \`${REMAINDER}\``,
-      );
+    if (!text.includes(`"${ANTI_SLOP}"`) && !text.includes(`'${ANTI_SLOP}'`)) {
+      f("lint/anti-slop", "oxlint.config.ts", `does not load the \`${ANTI_SLOP}\` plugin`);
     }
   }
   for (const pkg of [repo.rootPkg, ...repo.workspaces]) {
@@ -81,21 +56,12 @@ export const lintRules = (repo: Repo): Finding[] => {
     }
   }
 
-  const remainder = join(repo.root, REMAINDER);
-  if (!existsSync(remainder)) {
-    f("lint/anti-slop-remainder", REMAINDER, "missing");
-  } else if (treeHash(remainder) !== treeHash(REFERENCE_REMAINDER)) {
+  if (existsSync(join(repo.root, VENDORED))) {
     f(
-      "lint/anti-slop-remainder",
-      REMAINDER,
-      "differs from the remainder every repo shares; copy node_modules/@jfalava/ts-standard/reference/anti-slop",
+      "lint/anti-slop",
+      VENDORED,
+      `a vendored copy; load \`${ANTI_SLOP}\` (and \`${ANTI_SLOP}/effect\`) and delete it`,
     );
-  }
-  const oxfmt = OXFMT_CONFIGS.find((name) => existsSync(join(repo.root, name)));
-  if (oxfmt === undefined) {
-    f("lint/anti-slop-remainder", ".", "no oxfmt config");
-  } else if (!ignores(readFileSync(join(repo.root, oxfmt), "utf8"))) {
-    f("lint/anti-slop-remainder", oxfmt, `\`ignorePatterns\` lacks \`${REMAINDER}\``);
   }
   return out;
 };
