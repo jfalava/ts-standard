@@ -167,3 +167,32 @@ The base is `tsconfig.base.json` in a workspace repo and `tsconfig.json` otherwi
 `bun run check` is the gate; `bun run fix` rewrites. The tests in `test/check.test.ts` run the checker on copies of six repos' files (`test/fixtures/repos`, with the commits in `test/fixtures/README.md`) against reviewed results in `test/golden/`, and on three fixtures built to break specific rules. After a rule change, compare the new output with the golden by hand before updating it.
 
 `reference/ci.yml` is the shared `ci.yml`, copied from lazyotp. Update it here first; every repo's `workflows/ci-reference` then reports the difference until its copy matches.
+
+## Releasing
+
+Bump `version` in `package.json`, commit, then tag and push `v<version>`. `.github/workflows/release.yml` checks that the tag matches, runs `bun run check`, and publishes to npm through trusted publishing, with a provenance attestation and no stored npm token.
+
+The first version cannot go through the workflow: npm attaches a trusted publisher only to a package that already exists. See the setup below.
+
+### npm setup (once)
+
+1. On npmjs.com, enable two-factor authentication on the account that owns the `@jfalava` scope.
+2. Create the package with one version from a logged-in npm CLI (npm 11.15.0 or later, Node 22.14.0 or later), from a clean checkout of the tagged commit:
+
+   ```sh
+   npm login
+   npm publish --access public
+   ```
+
+   Or stage it instead, which creates the package without a live release: `npm stage publish`, then approve it with 2FA through `npm stage approve <stage-id>` or the **Staged Packages** tab. Until approval the package shows a public `0.0.0-stage` placeholder.
+
+3. Open npmjs.com → Packages → `@jfalava/ts-standard` → Settings → Trusted publishing, choose **GitHub Actions**, and enter:
+   - Organization or user: `jfalava`
+   - Repository: `ts-standard`
+   - Workflow filename: `release.yml`
+   - Environment name: empty
+   - Allowed actions: **Allow npm publish** (new configurations allow only `npm stage publish` by default, and the workflow runs `npm publish`)
+4. Push the next `v<version>` tag within 2 days. A new trusted publisher that has not published successfully within 2 days expires and must be deleted and recreated. The tag of the version published by hand can be pushed at any time: its release run finds that version on npm and skips the publish.
+5. Once that release has published, set Settings → Publishing access to **Require two-factor authentication and disallow tokens**, and revoke any npm token used in step 2.
+
+npm does not check these values when they are saved. A mismatch, such as a different workflow filename, fails only at publish time, often as a 404. `repository.url` in `package.json` must stay `git+https://github.com/jfalava/ts-standard.git`.
