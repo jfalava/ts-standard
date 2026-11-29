@@ -1,5 +1,13 @@
 {
-  "errors": [["pins/bunfig", "bunfig.toml", null]],
+  "errors": [
+    ["scripts/lint-unused-directives", "api", "lint"],
+    ["scripts/lint-unused-directives", "cli", "lint"],
+    ["scripts/lint-unused-directives", "contract", "lint"],
+    ["scripts/lint-unused-directives", "docs", "lint:oxlint"],
+    ["scripts/lint-unused-directives", "iac", "lint"],
+    ["scripts/lint-unused-directives", "router", "lint"],
+    ["pins/bunfig", "bunfig.toml", null]
+  ],
   "warnings": [],
   "excepted": 0
 }

@@ -2,7 +2,8 @@ import { join } from "node:path";
 
 import type { Finding } from "./finding.ts";
 import type { Pkg, Repo } from "./repo.ts";
-import { asBunRun, type Command, isBareBunTest, isBunx, isWriter, parseScript } from "./shell.ts";
+import { asBunRun, isBareBunTest, isBunx, isWriter, parseScript } from "./shell.ts";
+import type { Command } from "./shell.ts";
 
 const VERBS = [
   "check",
@@ -15,6 +16,7 @@ const VERBS = [
   "test",
 ] as const;
 const DEPLOY = ["plan", "deploy", "ci:deploy", "destroy"] as const;
+const UNUSED_DIRECTIVES = "--report-unused-disable-directives-severity=error";
 const LEAF_REQUIRED = ["check", "fix", "lint", "lint:fix", "format", "format:check", "typecheck"];
 const ROOT_REQUIRED = ["check", "fix", "lint", "format", "format:check", "typecheck", "test"];
 
@@ -37,10 +39,14 @@ const walk = (
   seen = new Set<string>(),
 ): void => {
   const key = `${pkg.dir}#${script}`;
-  if (seen.has(key)) return;
+  if (seen.has(key)) {
+    return;
+  }
   seen.add(key);
   const body = pkg.scripts[script];
-  if (body === undefined) return;
+  if (body === undefined) {
+    return;
+  }
   on.script?.(pkg, script);
   for (const cmd of parseScript(body)) {
     const run = asBunRun(cmd);
@@ -52,9 +58,13 @@ const walk = (
       ? repo.workspaces
       : [run.cwd ? repo.pkgAt(join(pkg.dir, run.cwd)) : pkg];
     for (const target of targets) {
-      if (!target) continue;
+      if (!target) {
+        continue;
+      }
       if (target.scripts[run.script] === undefined) {
-        if (!run.ifPresent) on.missing?.(target, run.script);
+        if (!run.ifPresent) {
+          on.missing?.(target, run.script);
+        }
         continue;
       }
       walk(repo, target, run.script, on, seen);
@@ -76,13 +86,16 @@ export const scriptRules = (repo: Repo): Finding[] => {
   // --- names that must exist
   for (const pkg of leaves(repo)) {
     for (const name of LEAF_REQUIRED) {
-      if (pkg.scripts[name] === undefined) f("scripts/required", pkg, name, `missing \`${name}\``);
+      if (pkg.scripts[name] === undefined) {
+        f("scripts/required", pkg, name, `missing \`${name}\``);
+      }
     }
   }
   if (repo.isWorkspace) {
     for (const name of ROOT_REQUIRED) {
-      if (repo.rootPkg.scripts[name] === undefined)
+      if (repo.rootPkg.scripts[name] === undefined) {
         f("scripts/required", repo.rootPkg, name, `missing \`${name}\``);
+      }
     }
   }
 
@@ -156,6 +169,21 @@ export const scriptRules = (repo: Repo): Finding[] => {
               `\`${cmd.raw}\` lacks \`--type-aware --type-check\``,
             );
           }
+          // A workspace config spreads the root's, so it cannot carry the preset's root-only
+          // `reportUnusedDisableDirectives`; the flag puts it back.
+          if (
+            cmd.argv[0] === "oxlint" &&
+            repo.isWorkspace &&
+            pkg !== repo.rootPkg &&
+            !cmd.argv.includes(UNUSED_DIRECTIVES)
+          ) {
+            f(
+              "scripts/lint-unused-directives",
+              pkg,
+              script,
+              `\`${cmd.raw}\` lacks \`${UNUSED_DIRECTIVES}\``,
+            );
+          }
         },
       });
     }
@@ -181,7 +209,9 @@ export const scriptRules = (repo: Repo): Finding[] => {
   for (const pkg of repo.isWorkspace ? leaves(repo) : [repo.rootPkg]) {
     for (const [name, body] of Object.entries(pkg.scripts)) {
       const fixBody = pkg.scripts[`${name}:fix`];
-      if (!name.startsWith("lint") || name.endsWith(":fix") || fixBody === undefined) continue;
+      if (!name.startsWith("lint") || name.endsWith(":fix") || fixBody === undefined) {
+        continue;
+      }
       const a = parseScript(body);
       const b = parseScript(fixBody);
       // Each command is the same, or the same plus `--fix`, or `bun run X` → `bun run X:fix`; at least one must fix.
@@ -193,10 +223,14 @@ export const scriptRules = (repo: Repo): Finding[] => {
           const ra = asBunRun(ca);
           const rb = asBunRun(cb);
           if (ra && rb) {
-            if (rb.script === `${ra.script}:fix`) fixes = true;
+            if (rb.script === `${ra.script}:fix`) {
+              fixes = true;
+            }
             return rb.script === `${ra.script}:fix` || rb.script === ra.script;
           }
-          if (sameArgv(ca.argv, cb.argv)) return true;
+          if (sameArgv(ca.argv, cb.argv)) {
+            return true;
+          }
           const plusFix =
             !ca.argv.includes("--fix") &&
             cb.argv.includes("--fix") &&
@@ -204,17 +238,20 @@ export const scriptRules = (repo: Repo): Finding[] => {
               cb.argv.filter((x) => x !== "--fix"),
               ca.argv,
             );
-          if (plusFix) fixes = true;
+          if (plusFix) {
+            fixes = true;
+          }
           return plusFix;
         }) &&
         fixes;
-      if (!ok)
+      if (!ok) {
         f(
           "scripts/fix-pairs",
           pkg,
           `${name}:fix`,
           `\`${name}:fix\` should be \`${name}\` with \`--fix\`; got \`${fixBody}\``,
         );
+      }
     }
     const fmt = pkg.scripts.format;
     const fmtCheck = pkg.scripts["format:check"];
@@ -226,19 +263,22 @@ export const scriptRules = (repo: Repo): Finding[] => {
       const a = parseScript(fmt);
       const b = parseScript(fmtCheck);
       const toCheck = (argv: readonly string[]) => {
-        if (argv.includes("--write")) return argv.map((x) => (x === "--write" ? "--check" : x));
+        if (argv.includes("--write")) {
+          return argv.map((x) => (x === "--write" ? "--check" : x));
+        }
         return [...argv, "--check"];
       };
       const ok =
         a.length === b.length &&
         a.every((ca, i) => sameArgv([...b[i]!.argv].sort(), [...toCheck(ca.argv)].sort()));
-      if (!ok)
+      if (!ok) {
         f(
           "scripts/format-pair",
           pkg,
           "format:check",
           `\`format:check\` should be \`format\` in check mode; got \`${fmtCheck}\` for \`${fmt}\``,
         );
+      }
     }
   }
 
@@ -247,7 +287,9 @@ export const scriptRules = (repo: Repo): Finding[] => {
     const root = repo.rootPkg;
     for (const verb of VERBS) {
       const body = root.scripts[verb];
-      if (body === undefined) continue;
+      if (body === undefined) {
+        continue;
+      }
       const cmds = parseScript(body);
       const fanIdx = cmds.findIndex((c) => {
         const r = asBunRun(c);
@@ -293,16 +335,18 @@ export const scriptRules = (repo: Repo): Finding[] => {
   const reachedFromCheck = new Map<Pkg, Set<string>>();
   for (const pkg of [repo.rootPkg, ...repo.workspaces]) {
     for (const [name, body] of Object.entries(pkg.scripts)) {
-      if (name.endsWith(":global"))
+      if (name.endsWith(":global")) {
         f(
           "scripts/no-global-suffix",
           pkg,
           name,
           "`:global` names are replaced by root fan-outs under the same name",
         );
+      }
       for (const cmd of parseScript(body)) {
-        if (isBunx(cmd.argv))
+        if (isBunx(cmd.argv)) {
           f("scripts/no-bunx", pkg, name, `\`${cmd.raw}\`: install the tool and call it directly`);
+        }
         if (isBareBunTest(cmd.argv) && name !== "test" && !name.startsWith("test:")) {
           f(
             "scripts/no-bare-bun-test",
@@ -312,13 +356,14 @@ export const scriptRules = (repo: Repo): Finding[] => {
           );
         }
         const run = asBunRun(cmd);
-        if (run?.filter !== undefined)
+        if (run?.filter !== undefined) {
           f(
             "scripts/no-filter",
             pkg,
             name,
             `\`${cmd.raw}\`: use \`--workspaces\` or \`--cwd\`; \`--filter\` drops stdin`,
           );
+        }
       }
       if (
         name.startsWith("pre") &&
@@ -337,7 +382,9 @@ export const scriptRules = (repo: Repo): Finding[] => {
       const reached = new Set<string>();
       walk(repo, pkg, "check", {
         script: (p, s) => {
-          if (p === pkg) reached.add(s);
+          if (p === pkg) {
+            reached.add(s);
+          }
         },
         leaf: ({ pkg: lp, script, cmd }) => {
           if (isWriter(cmd.argv)) {
@@ -350,13 +397,14 @@ export const scriptRules = (repo: Repo): Finding[] => {
           }
         },
         missing: (p, s) => {
-          if (s === "check")
+          if (s === "check") {
             out.push({
               rule: "scripts/root-fan-out",
               where: p.dir,
               script: "check",
               message: "package has no `check`, so the root fan-out fails",
             });
+          }
         },
       });
       reachedFromCheck.set(pkg, reached);
@@ -409,8 +457,9 @@ export const scriptRules = (repo: Repo): Finding[] => {
     f("scripts/ci-build", root, "ci:build", "`ci:deploy` exists but `ci:build` does not");
   }
   for (const pkg of repo.workspaces) {
-    if (pkg.scripts["ci:build"] !== undefined)
+    if (pkg.scripts["ci:build"] !== undefined) {
       f("scripts/ci-build", pkg, "ci:build", "`ci:build` belongs to the repo root only");
+    }
   }
 
   out.push(...deployRules(repo));
@@ -421,8 +470,11 @@ const dedupe = (out: Finding[]) => {
   const seen = new Set<string>();
   for (let i = out.length - 1; i >= 0; i--) {
     const k = JSON.stringify(out[i]);
-    if (seen.has(k)) out.splice(i, 1);
-    else seen.add(k);
+    if (seen.has(k)) {
+      out.splice(i, 1);
+    } else {
+      seen.add(k);
+    }
   }
 };
 
@@ -447,10 +499,14 @@ const deployRules = (repo: Repo): Finding[] => {
     const targets = new Map<string, string | undefined>();
     for (const name of DEPLOY) {
       const body = pkg.scripts[name];
-      if (body === undefined) continue;
+      if (body === undefined) {
+        continue;
+      }
       for (const cmd of parseScript(body)) {
         const [bin, sub] = cmd.argv;
-        if (bin !== "alchemy" && bin !== "pulumi") continue;
+        if (bin !== "alchemy" && bin !== "pulumi") {
+          continue;
+        }
         const target = targetOf(cmd);
         targets.set(name, target);
         if (target === undefined) {
@@ -462,13 +518,14 @@ const deployRules = (repo: Repo): Finding[] => {
           });
         }
         const yes = cmd.argv.includes("--yes") || cmd.argv.includes("-y");
-        if (name === "ci:deploy" && !yes)
+        if (name === "ci:deploy" && !yes) {
           out.push({
             rule: "deploy/interactive",
             where: pkg.dir,
             script: name,
             message: "`ci:deploy` must pass `--yes`",
           });
+        }
         if ((name === "deploy" || name === "destroy") && yes) {
           out.push({
             rule: "deploy/interactive",
@@ -504,20 +561,25 @@ const deployRules = (repo: Repo): Finding[] => {
       });
     }
     for (const name of ["deploy", "ci:deploy"]) {
-      if (pkg.scripts[name] === undefined) continue;
+      if (pkg.scripts[name] === undefined) {
+        continue;
+      }
       const checks: string[] = [];
       walk(repo, pkg, name, {
         script: (_p, s) => {
-          if ((VERBS as readonly string[]).includes(s)) checks.push(s);
+          if ((VERBS as readonly string[]).includes(s)) {
+            checks.push(s);
+          }
         },
         leaf: ({ pkg: lp, script, cmd }) => {
-          if (isWriter(cmd.argv))
+          if (isWriter(cmd.argv)) {
             out.push({
               rule: "deploy/no-checks",
               where: lp.dir,
               script,
               message: `\`${cmd.raw}\` rewrites tracked files during \`${name}\``,
             });
+          }
         },
       });
       if (checks.length > 0) {

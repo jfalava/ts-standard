@@ -2,10 +2,14 @@
   "name": "drift-workspace",
   "private": true,
   "workspaces": {
-    "packages": ["app", "iac"],
+    "packages": [
+      "app",
+      "iac"
+    ],
     "catalogs": {
       "build": {
         "@effect/tsgo": "0.74.1",
+        "@cloudflare/oxlint-config": "0.2.0",
         "@oxlint/plugins": "1.95.0",
         "oxfmt": "^0.80.0",
         "oxlint": "1.95.0",
@@ -27,6 +31,7 @@
     "typecheck": "bunx tsrs --noEmit"
   },
   "devDependencies": {
+    "@cloudflare/oxlint-config": "catalog:build",
     "@effect/tsgo": "catalog:build",
     "@oxlint/plugins": "catalog:build",
     "oxfmt": "catalog:build",
