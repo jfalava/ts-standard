@@ -1,6 +1,6 @@
 {
   "name": "@jfalava/ts-standard",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Checks a Bun repo against the TypeScript scripts and workflows standard: package.json scripts, pins, tsconfig and GitHub workflows.",
   "repository": {
     "type": "git",

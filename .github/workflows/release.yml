@@ -57,5 +57,6 @@ jobs:
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
       # The package ships its TypeScript source and runs under Bun, so there is nothing to build.
+      # `prepare` only patches the dev toolchain, which this job does not install.
       - if: steps.published.outputs.skip != 'true'
-        run: npm publish --provenance --access public
+        run: npm publish --provenance --access public --ignore-scripts
