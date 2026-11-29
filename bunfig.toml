@@ -3,7 +3,7 @@ minimumReleaseAge = 86400
 minimumReleaseAgeExcludes = [
   "@types/node",
   # This package; a release would otherwise wait a day before it installs.
-  "@jfalava/*",
+  "@jfalava/ts-standard",
   # Tracks packageManager, which can move on the day Bun releases.
   "bun-types",
   "@effect/tsgo",

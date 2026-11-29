@@ -141,9 +141,14 @@ export const pinRules = (repo: Repo): Finding[] => {
     }
     const excludes: string[] = install.minimumReleaseAgeExcludes ?? [];
     const missing = ["@effect/tsgo", ...TSGO_PLATFORMS].filter((p) => !excludes.includes(p));
-    // This package ships from the same scope; without it a new release waits a day to install.
-    if (!excludes.includes("@jfalava/*") && !excludes.includes("@jfalava/ts-standard")) {
-      missing.push("@jfalava/*");
+    // Without it a new release of this package waits a day to install. Bun matches these by
+    // exact name: a scope glob such as `@jfalava/*` excludes nothing.
+    if (!excludes.includes("@jfalava/ts-standard")) {
+      missing.push(
+        excludes.includes("@jfalava/*")
+          ? "@jfalava/ts-standard (Bun ignores the `@jfalava/*` glob)"
+          : "@jfalava/ts-standard",
+      );
     }
     if (missing.length > 0) {
       f("pins/bunfig", "bunfig.toml", `\`minimumReleaseAgeExcludes\` lacks ${missing.join(", ")}`);

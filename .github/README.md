@@ -14,13 +14,13 @@ It is a standalone checker, not an oxlint plugin, because oxlint only lints Java
 
    In a workspace repo, put it in the root `catalogs` and reference it as `catalog:`.
 
-2. Exclude the scope from the release-age wait in `bunfig.toml`, or every new version waits a day before it installs. The `pins/bunfig` rule requires this entry:
+2. Exclude the package from the release-age wait in `bunfig.toml`, or every new version waits a day before it installs. Bun matches these entries by exact name, so a scope glob such as `@jfalava/*` excludes nothing. The `pins/bunfig` rule requires this entry:
 
    ```toml
    [install]
    minimumReleaseAge = 86400
    minimumReleaseAgeExcludes = [
-     "@jfalava/*",
+     "@jfalava/ts-standard",
      # …
    ]
    ```
@@ -132,7 +132,7 @@ These apply to `plan`, `deploy`, `ci:deploy` and `destroy` commands that run `al
 | `pins/toolchain-deps`  | The root has `@cloudflare/oxlint-config`, `@effect/tsgo`, `@oxlint/plugins`, `oxfmt`, `oxlint` and `tsrs`; nothing has `oxlint-tsgolint`; only Astro and Pulumi packages have `typescript`. |
 | `pins/bun-types`       | `bun-types` or `@types/bun` is the `packageManager` version.                                                                                                                                |
 | `pins/prepare`         | The root `prepare` is `effect-tsgo patch --no-typescript --tsrs --oxlint`.                                                                                                                  |
-| `pins/bunfig`          | `bunfig.toml` exists, sets `minimumReleaseAge` to at least 86400, and excludes `@effect/tsgo`, its seven platform packages and `@jfalava/*`.                                                |
+| `pins/bunfig`          | `bunfig.toml` exists, sets `minimumReleaseAge` to at least 86400, and excludes `@effect/tsgo`, its seven platform packages and `@jfalava/ts-standard`.                                      |
 
 ### Lint
 

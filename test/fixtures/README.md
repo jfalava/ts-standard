@@ -14,4 +14,4 @@
 
 Each `standard.config.ts` there is the config that repo would add, built from the exceptions its README documents. `test/golden/` holds the findings for each.
 
-`drift-package` and `warn-only` are `lazyotp` with `@jfalava/*` added to `bunfig.toml` and one change per rule; `drift-package` also drops the preset from `devDependencies`, adds `extends` to `oxlint.config.ts` and edits one remainder file. `drift-workspace` is a two-package workspace written to break the workspace rules. `test/check.test.ts` lists the findings each must produce.
+`drift-package` and `warn-only` are `lazyotp` with `@jfalava/ts-standard` added to `bunfig.toml` and one change per rule; `drift-package` also drops the preset from `devDependencies`, adds `extends` to `oxlint.config.ts` and edits one remainder file. `drift-workspace` is a two-package workspace written to break the workspace rules. `test/check.test.ts` lists the findings each must produce.
