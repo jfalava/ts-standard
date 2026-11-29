@@ -1,5 +1,8 @@
-// The config clanka would add, from its README's "Exceptions to the scripts standard" and "CI and deploys".
-export default {
+import { defineStandard } from "../../../../src/config.ts";
+
+// Where this repo differs from the TypeScript scripts and workflows standard; its README's
+// "Exceptions to the scripts standard" and "CI and deploys" say why.
+export default defineStandard({
   toolchains: { docs: "astro" },
   ci: {
     ignoreAdd: ["docs/AGENT.md", "LICENSES/**", "REUSE.toml"],
@@ -25,4 +28,4 @@ export default {
       why: "release.yml is Rust only; cargo is its own task runner.",
     },
   ],
-};
+});

@@ -1,14 +1,188 @@
 import { existsSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 
 import type { Finding } from "./finding.ts";
-import type { Repo } from "./repo.ts";
+import type { Pkg, Repo } from "./repo.ts";
 
 const PRESET = "@cloudflare/oxlint-config";
 /** The anti-slop rules the preset does not carry, as this package publishes them. */
 const ANTI_SLOP = "@jfalava/ts-standard/oxlint";
 /** Where repos vendored those rules before this package published them. */
 const VENDORED = "tools/oxlint/anti-slop";
+
+interface Plugin {
+  /** The plugin name, which prefixes its rule ids. */
+  readonly name: string;
+  readonly specifier: string;
+  /** The built file the specifier resolves to, inside this package. */
+  readonly file: string;
+  readonly rules: readonly string[];
+}
+
+const GENERIC: Plugin = {
+  name: "anti-slop",
+  specifier: ANTI_SLOP,
+  file: "dist/oxlint/index.js",
+  rules: ["no-module-mocking", "require-safety-comment-for-type-assertion"],
+};
+
+// Its rules match code shape, such as any `x._tag === "A"`, not imports from `effect`: a package
+// without Effect that loads it gets false positives, and one with Effect that does not loses them.
+const EFFECT: Plugin = {
+  name: "anti-slop-effect",
+  specifier: `${ANTI_SLOP}/effect`,
+  file: "dist/oxlint/effect/index.js",
+  rules: [
+    "no-manual-effect-error-tag",
+    "no-manual-tag-comparison",
+    "no-manual-tagged-construction",
+    "no-service-constructor-imports",
+    "prefer-effect-match",
+  ],
+};
+
+const DEP_FIELDS = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
+const usesEffect = (pkg: Pkg): boolean => DEP_FIELDS.some((f) => pkg.json[f]?.effect !== undefined);
+
+/**
+ * The oxlint config a package's scripts lint with: the `-c`/`--config` one scripts pass, or else
+ * the nearest `oxlint.config.ts` up to the root. Undefined when no script runs oxlint.
+ */
+const lintConfigOf = (repo: Repo, pkg: Pkg): string | undefined => {
+  const runs = Object.values(pkg.scripts).filter((s) => /(?:^|[\s;&|(])oxlint(?:\s|$)/.test(s));
+  if (runs.length === 0) {
+    return undefined;
+  }
+  for (const script of runs) {
+    const flag = /(?:^|\s)(?:-c|--config)[ =](\S+)/.exec(script);
+    if (flag?.[1] !== undefined) {
+      return resolve(pkg.abs, flag[1]);
+    }
+  }
+  for (let dir = pkg.abs; ; dir = dirname(dir)) {
+    const path = join(dir, "oxlint.config.ts");
+    if (existsSync(path)) {
+      return path;
+    }
+    if (dir === repo.root || dir === dirname(dir)) {
+      return undefined;
+    }
+  }
+};
+
+type JsPlugin = string | { readonly name: string; readonly specifier: string };
+type Level = "allow" | "off" | "warn" | "error" | "deny" | number;
+interface Resolved {
+  readonly jsPlugins?: readonly JsPlugin[];
+  readonly rules?: Readonly<Partial<Record<string, Level | readonly [Level, ...unknown[]]>>>;
+}
+
+const specifierOf = (p: JsPlugin): string =>
+  (typeof p === "string" ? p : p.specifier).replace(/^file:\/\//, "");
+/** Whether a resolved specifier is `plugin.file` inside this package, however it was installed. */
+const isFileOf = (spec: string, plugin: Plugin): boolean => {
+  for (let dir = dirname(spec); dir !== dirname(dir); dir = dirname(dir)) {
+    const manifest = join(dir, "package.json");
+    if (existsSync(manifest)) {
+      const { name } = JSON.parse(readFileSync(manifest, "utf8")) as { name?: string };
+      return name === "@jfalava/ts-standard" && relative(dir, spec) === plugin.file;
+    }
+  }
+  return false;
+};
+const loads = (config: Resolved, plugin: Plugin): JsPlugin | undefined =>
+  (config.jsPlugins ?? []).find((p) => {
+    const spec = specifierOf(p);
+    return spec === plugin.specifier || (spec.startsWith("/") && isFileOf(spec, plugin));
+  });
+
+const isOff = (value: Level | readonly [Level, ...unknown[]]): boolean => {
+  const level = typeof value === "object" ? value[0] : value;
+  return level === "off" || level === 0;
+};
+
+/**
+ * A rule kept off on purpose sits in a pending map with its finding count, as
+ * `"anti-slop/x": "off", // 4`, in one of the repo's oxlint configs.
+ */
+const pendingIn = (texts: readonly string[], rule: string): boolean => {
+  const id = rule.replaceAll("/", String.raw`\/`).replaceAll("-", String.raw`\-`);
+  const marker = new RegExp(`["']${id}["']\\s*:\\s*["']off["']\\s*,?\\s*//\\s*\\d`);
+  return texts.some((text) => marker.test(text));
+};
+
+/**
+ * Loads each linted package's oxlint config, as oxlint would, and reads its `jsPlugins` and
+ * top-level `rules`: the anti-slop plugin everywhere, the Effect plugin exactly where the
+ * package depends on `effect`, and every rule of a loaded plugin on or pending.
+ */
+const pluginRules = (repo: Repo): Finding[] => {
+  const out: Finding[] = [];
+  const f = (where: string, message: string) =>
+    out.push({ rule: "lint/anti-slop", where, message });
+  const configs = new Set(
+    [repo.rootPkg, ...repo.workspaces].flatMap((pkg) => {
+      const path = join(pkg.abs, "oxlint.config.ts");
+      return existsSync(path) ? [path] : [];
+    }),
+  );
+  const texts = [...configs].map((path) => readFileSync(path, "utf8"));
+  for (const pkg of [repo.rootPkg, ...repo.workspaces]) {
+    const path = lintConfigOf(repo, pkg);
+    if (path === undefined) {
+      continue;
+    }
+    let config: Resolved;
+    try {
+      // oxlint imports the config the same way; it runs the repo's own code.
+      const mod = import.meta.require(path);
+      config = mod.default ?? mod;
+    } catch (error) {
+      f(pkg.dir, `could not load \`${relative(repo.root, path)}\`: ${String(error)}`);
+      continue;
+    }
+    if (!configs.has(path)) {
+      configs.add(path);
+      texts.push(readFileSync(path, "utf8"));
+    }
+    const effect = usesEffect(pkg);
+    for (const plugin of [GENERIC, EFFECT]) {
+      const entry = loads(config, plugin);
+      if (entry === undefined) {
+        if (plugin === GENERIC) {
+          f(pkg.dir, `does not load \`${GENERIC.specifier}\``);
+        } else if (effect) {
+          f(pkg.dir, `depends on \`effect\` but does not load \`${EFFECT.specifier}\``);
+        }
+        continue;
+      }
+      if (plugin === EFFECT && !effect) {
+        f(
+          pkg.dir,
+          `loads \`${EFFECT.specifier}\` without depending on \`effect\`; its rules match code shape and report code that is not Effect`,
+        );
+        continue;
+      }
+      if (typeof entry !== "string" && entry.name !== plugin.name) {
+        f(pkg.dir, `loads \`${plugin.specifier}\` as "${entry.name}"; name it "${plugin.name}"`);
+        continue;
+      }
+      for (const name of plugin.rules) {
+        const rule = `${plugin.name}/${name}`;
+        const value = config.rules?.[rule];
+        if (value === undefined) {
+          f(`${pkg.dir}:${rule}`, "is not configured, so it never runs; turn it on");
+        } else if (isOff(value) && !pendingIn(texts, rule)) {
+          f(
+            `${pkg.dir}:${rule}`,
+            `is off with no pending count; turn it on, or list it as \`"${rule}": "off", // <findings>\``,
+          );
+        }
+      }
+    }
+  }
+  return out;
+};
 
 export const lintRules = (repo: Repo): Finding[] => {
   const out: Finding[] = [];
@@ -41,9 +215,6 @@ export const lintRules = (repo: Repo): Finding[] => {
         "set `categories.correctness`; the preset turns the category off",
       );
     }
-    if (!text.includes(`"${ANTI_SLOP}"`) && !text.includes(`'${ANTI_SLOP}'`)) {
-      f("lint/anti-slop", "oxlint.config.ts", `does not load the \`${ANTI_SLOP}\` plugin`);
-    }
   }
   for (const pkg of [repo.rootPkg, ...repo.workspaces]) {
     const path = join(pkg.abs, "oxlint.config.ts");
@@ -63,5 +234,6 @@ export const lintRules = (repo: Repo): Finding[] => {
       `a vendored copy; load \`${ANTI_SLOP}\` (and \`${ANTI_SLOP}/effect\`) and delete it`,
     );
   }
+  out.push(...pluginRules(repo));
   return out;
 };

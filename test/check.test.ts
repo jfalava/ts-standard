@@ -1,17 +1,45 @@
 import { describe, expect, test } from "bun:test";
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { check } from "../src/check.ts";
 import type { Result } from "../src/check.ts";
 import type { StandardConfig } from "../src/config.ts";
 
+const root = join(import.meta.dir, "..");
 const fixtures = join(import.meta.dir, "fixtures");
+
+// `lint/anti-slop` loads each fixture's oxlint config, which resolves the plugins as a repo does
+// (`import.meta.resolve("@jfalava/ts-standard/oxlint")`) through the committed link
+// `fixtures/node_modules/@jfalava/ts-standard` to this package. The link is committed because Bun
+// caches the directory listing before a test could create it. Build what it points at.
+if (Bun.spawnSync(["bun", "run", "build:oxlint"], { cwd: root }).exitCode !== 0) {
+  throw new Error("bun run build:oxlint failed");
+}
 
 const run = async (path: string): Promise<Result> => {
   const config: StandardConfig = (await import(join(path, "standard.config.ts"))).default;
   return check(path, config);
+};
+
+/** Copies a fixture beside the others, so its configs resolve the same, edits it and checks it. */
+const variant = async (from: string, edit: (dir: string) => void): Promise<Result> => {
+  const dir = mkdtempSync(join(fixtures, ".variant-"));
+  try {
+    cpSync(join(fixtures, from), dir, { recursive: true });
+    edit(dir);
+    return await run(dir);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+};
+
+const replaceIn = (path: string, from: string, to: string): void => {
+  const text = readFileSync(path, "utf8");
+  if (!text.includes(from)) {
+    throw new Error(`${path} lacks ${from}`);
+  }
+  writeFileSync(path, text.replace(from, to));
 };
 
 type Row = [rule: string, where: string, script: string | null];
@@ -54,7 +82,7 @@ describe("drift fixtures", () => {
         ["pins/bun-types", ".", null],
         ["pins/toolchain-deps", ".", null],
         ["lint/preset", "oxlint.config.ts", null],
-        ["lint/anti-slop", "oxlint.config.ts", null],
+        ["lint/anti-slop", ".", null],
         ["lint/anti-slop", "tools/oxlint/anti-slop", null],
         ["tsconfig/no-ignore-effect-warnings", "tsconfig.json", null],
         ["workflows/ci-reference", ".github/workflows/ci.yml", null],
@@ -91,8 +119,8 @@ describe("drift fixtures", () => {
     );
     expect(message("lint/preset")).toStartWith("uses `extends`");
     expect(result.errors.filter((f) => f.rule === "lint/anti-slop").map((f) => f.message)).toEqual([
-      "does not load the `@jfalava/ts-standard/oxlint` plugin",
       "a vendored copy; load `@jfalava/ts-standard/oxlint` (and `@jfalava/ts-standard/oxlint/effect`) and delete it",
+      "does not load `@jfalava/ts-standard/oxlint`",
     ]);
   });
 
@@ -129,21 +157,100 @@ describe("drift fixtures", () => {
 
 // Bun matches minimumReleaseAgeExcludes by exact name, so the scope glob lets nothing through.
 test("pins/bunfig rejects the @jfalava/* glob", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "ts-standard-"));
-  cpSync(join(fixtures, "warn-only"), dir, { recursive: true });
-  const bunfig = join(dir, "bunfig.toml");
-  writeFileSync(
-    bunfig,
-    readFileSync(bunfig, "utf8").replace('"@jfalava/ts-standard"', '"@jfalava/*"'),
+  const result = await variant("warn-only", (dir) =>
+    replaceIn(join(dir, "bunfig.toml"), '"@jfalava/ts-standard"', '"@jfalava/*"'),
   );
-  const result = await run(dir);
-  rmSync(dir, { recursive: true });
   expect(result.errors.map((f) => [f.rule, f.message])).toEqual([
     [
       "pins/bunfig",
       "`minimumReleaseAgeExcludes` lacks @jfalava/ts-standard (Bun ignores the `@jfalava/*` glob)",
     ],
   ]);
+});
+
+// Each case edits one thing in a repo that passes, so the findings below have one cause.
+describe("lint/anti-slop reads each linted package's resolved oxlint config", () => {
+  const antiSlop = (result: Result) =>
+    result.errors.filter((f) => f.rule === "lint/anti-slop").map((f) => [f.where, f.message]);
+
+  test("a package that depends on effect must load the Effect plugin", async () => {
+    const result = await variant(join("repos", "canary"), (dir) =>
+      replaceIn(
+        join(dir, "oxlint.config.ts"),
+        '{ name: "anti-slop-effect", specifier: antiSlopEffect },',
+        "",
+      ),
+    );
+    expect(antiSlop(result)).toEqual([
+      [".", "depends on `effect` but does not load `@jfalava/ts-standard/oxlint/effect`"],
+    ]);
+  });
+
+  test("a package that does not depend on effect must not load it", async () => {
+    const result = await variant(join("repos", "canary"), (dir) =>
+      replaceIn(join(dir, "package.json"), '"effect": "4.1.2"', '"not-effect": "4.1.2"'),
+    );
+    expect(antiSlop(result)).toEqual([
+      [
+        ".",
+        "loads `@jfalava/ts-standard/oxlint/effect` without depending on `effect`; its rules match code shape and report code that is not Effect",
+      ],
+    ]);
+  });
+
+  test("every rule of a loaded plugin is on or pending", async () => {
+    const config = (dir: string) => join(dir, "oxlint.config.ts");
+    const missing = '  "anti-slop/no-module-mocking": "error",\n';
+    const safety = '"anti-slop/require-safety-comment-for-type-assertion": "error",';
+    const silent = await variant(join("repos", "lazyotp"), (dir) => {
+      replaceIn(config(dir), missing, "");
+      replaceIn(
+        config(dir),
+        safety,
+        '"anti-slop/require-safety-comment-for-type-assertion": "off",',
+      );
+    });
+    expect(antiSlop(silent)).toEqual([
+      [".:anti-slop/no-module-mocking", "is not configured, so it never runs; turn it on"],
+      [
+        ".:anti-slop/require-safety-comment-for-type-assertion",
+        'is off with no pending count; turn it on, or list it as `"anti-slop/require-safety-comment-for-type-assertion": "off", // <findings>`',
+      ],
+    ]);
+    const pending = await variant(join("repos", "lazyotp"), (dir) =>
+      replaceIn(
+        config(dir),
+        safety,
+        '"anti-slop/require-safety-comment-for-type-assertion": "off", // 3',
+      ),
+    );
+    expect(antiSlop(pending)).toEqual([]);
+    const excepted = await variant(join("repos", "lazyotp"), (dir) => {
+      replaceIn(
+        config(dir),
+        safety,
+        '"anti-slop/require-safety-comment-for-type-assertion": "off",',
+      );
+      writeFileSync(
+        join(dir, "standard.config.ts"),
+        `export default { exceptions: [{ rule: "lint/anti-slop", where: ".:anti-slop/require-safety-comment-for-type-assertion", why: "test" }] };`,
+      );
+    });
+    expect([antiSlop(excepted), excepted.excepted]).toEqual([[], 1]);
+  });
+
+  test("the plugin keeps the name its rules use", async () => {
+    const result = await variant(join("repos", "lazyotp"), (dir) =>
+      replaceIn(
+        join(dir, "oxlint.config.ts"),
+        '{ name: "anti-slop", specifier',
+        '{ name: "slop", specifier',
+      ),
+    );
+    expect(antiSlop(result)).toEqual([
+      [".", 'loads `@jfalava/ts-standard/oxlint` as "slop"; name it "anti-slop"'],
+    ]);
+  });
 });
 
 describe("severity", () => {

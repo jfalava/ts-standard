@@ -1,14 +1,9 @@
 {
   "errors": [
-    ["scripts/lint-unused-directives", "api", "lint"],
-    ["scripts/lint-unused-directives", "cli", "lint"],
-    ["scripts/lint-unused-directives", "contract", "lint"],
-    ["scripts/lint-unused-directives", "docs", "lint:oxlint"],
-    ["scripts/lint-unused-directives", "iac", "lint"],
-    ["scripts/lint-unused-directives", "router", "lint"],
-    ["pins/bunfig", "bunfig.toml", null],
-    ["lint/anti-slop", "oxlint.config.ts", null],
-    ["lint/anti-slop", "tools/oxlint/anti-slop", null]
+    ["lint/anti-slop", "api:anti-slop-effect/prefer-effect-match", null],
+    ["lint/anti-slop", "cli:anti-slop-effect/prefer-effect-match", null],
+    ["lint/anti-slop", "contract:anti-slop-effect/prefer-effect-match", null],
+    ["lint/anti-slop", "iac:anti-slop-effect/prefer-effect-match", null]
   ],
   "warnings": [],
   "excepted": 0
