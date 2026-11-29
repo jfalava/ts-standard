@@ -98,10 +98,20 @@ const loads = (config: Resolved, plugin: Plugin): JsPlugin | undefined =>
     return spec === plugin.specifier || (spec.startsWith("/") && isFileOf(spec, plugin));
   });
 
-const isOff = (value: Level | readonly [Level, ...unknown[]]): boolean => {
-  const level = typeof value === "object" ? value[0] : value;
-  return level === "off" || level === 0;
+type Setting = Level | readonly [Level, ...unknown[]];
+const levelOf = (value: Setting): Level => (typeof value === "object" ? value[0] : value);
+const isWarn = (value: Setting): boolean => {
+  const level = levelOf(value);
+  return level === "warn" || level === 1;
 };
+/** Off, or a warning: a warning fails nothing, so it parks findings the same way off does. */
+const isQuiet = (value: Setting): boolean => {
+  const level = levelOf(value);
+  return level === "off" || level === 0 || isWarn(value);
+};
+const ruleId = (rule: string): string =>
+  rule.replaceAll("/", String.raw`\/`).replaceAll("-", String.raw`\-`);
+const QUIET = `\\[?\\s*(?:["'](?:off|warn)["']|[01]\\b)`;
 
 /**
  * The repo files a config is built from: the config and every file it imports by relative path,
@@ -123,12 +133,18 @@ const sourcesOf = (path: string, seen = new Map<string, string>()): Map<string, 
 };
 
 /**
- * A rule kept off on purpose sits in a pending map with its finding count, as
- * `"anti-slop/x": "off", // 4`, in one of the files the package's config is built from.
+ * A rule kept off or at `warn` on purpose sits in a pending map with its finding count, as
+ * `"anti-slop/x": "off", // 4` or `"x": "warn", // 4`, in one of the files the package's config
+ * is built from.
  */
 const pendingIn = (texts: readonly string[], rule: string): boolean => {
-  const id = rule.replaceAll("/", String.raw`\/`).replaceAll("-", String.raw`\-`);
-  const marker = new RegExp(`["']${id}["']\\s*:\\s*["']off["']\\s*,?\\s*//\\s*\\d`);
+  const marker = new RegExp(`["']${ruleId(rule)}["']\\s*:\\s*${QUIET}[^\\n]*?//\\s*\\d`);
+  return texts.some((text) => marker.test(text));
+};
+
+/** Whether the repo's own config files set the rule to `warn`, rather than a preset. */
+const warnedIn = (texts: readonly string[], rule: string): boolean => {
+  const marker = new RegExp(`["']${ruleId(rule)}["']\\s*:\\s*\\[?\\s*(?:["']warn["']|1\\b)`);
   return texts.some((text) => marker.test(text));
 };
 
@@ -141,6 +157,8 @@ const pluginRules = (repo: Repo): Finding[] => {
   const out: Finding[] = [];
   const f = (where: string, message: string) =>
     out.push({ rule: "lint/anti-slop", where, message });
+  const pending = (where: string, message: string) =>
+    out.push({ rule: "lint/pending", where, message });
   for (const pkg of [repo.rootPkg, ...repo.workspaces]) {
     const path = lintConfigOf(repo, pkg);
     if (path === undefined) {
@@ -156,6 +174,31 @@ const pluginRules = (repo: Repo): Finding[] => {
       continue;
     }
     const texts = [...sourcesOf(path).values()];
+    // A rule the repo sets to `warn` is pending work that passes the gate: it carries its count.
+    // Warnings a preset sets, such as @effect/tsgo's diagnostics, are the preset's policy.
+    const scopes = [
+      { label: "", rules: config.rules },
+      ...(config.overrides ?? []).map((o, i) => ({
+        label: ` in \`overrides[${i}]\` (${(o.files ?? []).join(", ")})`,
+        rules: o.rules,
+      })),
+    ];
+    for (const { label, rules } of scopes) {
+      for (const [rule, value] of Object.entries(rules ?? {})) {
+        if (
+          value !== undefined &&
+          !rule.startsWith("anti-slop") &&
+          isWarn(value) &&
+          warnedIn(texts, rule) &&
+          !pendingIn(texts, rule)
+        ) {
+          pending(
+            `${pkg.dir}:${rule}`,
+            `is \`warn\`${label} with no pending count; turn it on, or list it as \`"${rule}": "warn", // <findings>\``,
+          );
+        }
+      }
+    }
     const effect = usesEffect(pkg);
     for (const plugin of [GENERIC, EFFECT]) {
       const at = `${pkg.dir}:${plugin.name}`;
@@ -184,19 +227,19 @@ const pluginRules = (repo: Repo): Finding[] => {
         const value = config.rules?.[rule];
         if (value === undefined) {
           f(`${pkg.dir}:${rule}`, "is not configured, so it never runs; turn it on");
-        } else if (isOff(value) && !pendingIn(texts, rule)) {
+        } else if (isQuiet(value) && !pendingIn(texts, rule)) {
           f(
             `${pkg.dir}:${rule}`,
-            `is off with no pending count; turn it on, or list it as \`"${rule}": "off", // <findings>\``,
+            `is \`${String(levelOf(value))}\` with no pending count; turn it on, or list it as \`"${rule}": "off", // <findings>\``,
           );
         }
-        // An override that turns a kept rule off for some files is the same as turning it off.
+        // An override that quiets a kept rule for some files is the same as quieting it.
         for (const [i, override] of (config.overrides ?? []).entries()) {
           const local = override.rules?.[rule];
-          if (local !== undefined && isOff(local) && !pendingIn(texts, rule)) {
+          if (local !== undefined && isQuiet(local) && !pendingIn(texts, rule)) {
             f(
               `${pkg.dir}:${rule}`,
-              `is off in \`overrides[${i}]\` (${(override.files ?? []).join(", ")}) with no pending count; turn it on there, or list it as \`"${rule}": "off", // <findings>\``,
+              `is \`${String(levelOf(local))}\` in \`overrides[${i}]\` (${(override.files ?? []).join(", ")}) with no pending count; turn it on there, or list it as \`"${rule}": "off", // <findings>\``,
             );
           }
         }

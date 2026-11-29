@@ -23,7 +23,7 @@ export interface Result {
 }
 
 /** Its exceptions name one plugin or rule of one package and match it exactly, not by prefix. */
-const EXACT_RULES: ReadonlySet<string> = new Set(["lint/anti-slop"]);
+const EXACT_RULES: ReadonlySet<string> = new Set(["lint/anti-slop", "lint/pending"]);
 
 const matches = (e: Exception, f: Finding): boolean =>
   e.rule === f.rule &&
@@ -48,7 +48,7 @@ export const check = (root: string, config: StandardConfig): Result => {
   const broad: Finding[] = (config.exceptions ?? []).filter(isBroad).map((e) => ({
     rule: "standard/broad-exception",
     where: e.where ?? "*",
-    message: `exception for \`${e.rule}\` must name a plugin or rule, as \`<package dir>:<plugin>\` or \`<package dir>:<plugin>/<rule>\``,
+    message: `exception for \`${e.rule}\` must name a plugin or rule, as \`<package dir>:<plugin>\` or \`<package dir>:<rule>\``,
   }));
   const exceptions = (config.exceptions ?? []).filter((e) => !isBroad(e));
   const used = new Set<Exception>();
