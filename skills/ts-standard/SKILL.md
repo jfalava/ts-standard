@@ -5,14 +5,13 @@ description: "Applies jfalava's TypeScript scripts and workflows standard, enfor
 
 # TypeScript scripts and workflows standard
 
-The standard is the Amp artifact https://ampcode.com/artifacts/typescript-scripts-and-workflows-standard-3e84ac43-b242-4823-a34e-f17c82bbaac4. Read it with the artifact tool when a case below is not covered or you need a reason or a per-repo note; it is the source of truth, and this skill summarizes the decisions. The checker is `@jfalava/ts-standard`; its rule list is `.github/README.md` in https://github.com/jfalava/ts-standard (also `~/code/ts-standard` on oci-box). `bun run standard:check` decides whether a repo complies, so run it instead of reasoning about compliance.
+The checker is `@jfalava/ts-standard`. Its README (`.github/README.md` in https://github.com/jfalava/ts-standard) lists every rule and is the detail behind this skill; read it when a case below is not covered. `bun run standard:check` decides whether a repo complies, so run it instead of reasoning about compliance.
 
-Copy from the reference repos in `~/code` instead of writing from memory:
+Copy from the public reference repos on GitHub instead of writing from memory:
 
-- `canary`: a single package (scripts, pins, `oxlint.config.ts`, `ci.yml`).
-- `outfitting-manager`, `manifold`, `machine-memory`: Effect monorepos (catalog, root fan-out, `tsconfig.base.json`, root `oxlint.config.ts` exporting `base` and `antiSlopEffect`, `bunfig.toml`, release workflow).
-- `lazyotp`: `.github/workflows/ci.yml`, identical to `reference/ci.yml` in the ts-standard package.
-- `machines`: a private repo gated only by Workers Builds, with the settings table in `.github/README.md`.
+- `jfalava/canary`: a single package (scripts, pins, `oxlint.config.ts`, `ci.yml`).
+- `jfalava/outfitting-manager`, `jfalava/manifold`, `jfalava/machine-memory`: Effect monorepos (catalog, root fan-out, `tsconfig.base.json`, root `oxlint.config.ts` exporting `base` and `antiSlopEffect`, `bunfig.toml`, release workflow).
+- `jfalava/lazyotp`: `.github/workflows/ci.yml`, identical to `reference/ci.yml` in the ts-standard package.
 
 ## Scripts
 
@@ -44,7 +43,7 @@ When `check` used to be a fixer in a repo, update its `AGENTS.md` and README in 
 - Root `prepare` is exactly `effect-tsgo patch --no-typescript --tsrs --oxlint`. It runs on every `bun install`. `--no-typescript` is required when no native `typescript` package is installed, and only Astro and Pulumi packages may depend on `typescript`. Never install with `--ignore-scripts`.
 - Root `packageManager` is `bun@1.4.5`, the only place the bun version lives. `bun-types` or `@types/bun` uses the same version. Workflows and Workers Builds read it; remove `bun-version:` inputs and `BUN_VERSION` build variables.
 - Workspace repos keep tool versions exact in a root catalog and reference them as `catalog:build`. The current set is `@cloudflare/oxlint-config` 0.2.0, `@effect/tsgo` 0.74.1, `@jfalava/ts-standard` 0.3.3, `@oxlint/plugins` 1.95.0, `oxfmt` 0.80.0, `oxlint` 1.95.0, `tsrs` 7.1.0-beta.tsrs5. All seven are root `devDependencies`. Single-package repos use the same exact versions in `devDependencies`. Every dependency is an exact version. No `oxlint-tsgolint`.
-- Bump `@effect/tsgo`, `tsrs` and `oxlint` (with `@oxlint/plugins`) in one change; `prepare` fails the install with `UnsupportedTargetPackageVersionError` on an unsupported pair. Check the newest pins in `outfitting-manager/package.json` before adding them to a new repo.
+- Bump `@effect/tsgo`, `tsrs` and `oxlint` (with `@oxlint/plugins`) in one change; `prepare` fails the install with `UnsupportedTargetPackageVersionError` on an unsupported pair. Check the newest pins in `jfalava/outfitting-manager`'s root `package.json` before adding them to a new repo.
 - `bunfig.toml` sets `minimumReleaseAge = 86400` and lists in `minimumReleaseAgeExcludes`, by exact name, `@jfalava/ts-standard`, `@effect/tsgo` and its seven `@effect/tsgo-<platform>` packages. A scope glob such as `@jfalava/*` excludes nothing.
 - tsconfig: one base (`tsconfig.base.json` in a workspace repo, `tsconfig.json` otherwise) with `$schema` `./node_modules/@effect/tsgo/schema.json`, `noEmit: true`, `strict`, `noUncheckedIndexedAccess`, and a `plugins` entry named `@effect/language-service`. Without that entry Effect diagnostics are off and typecheck passes on a floating Effect. Each package has one `tsconfig.json` that extends the base, sets no strict flags or `plugins`, and includes its tests; no `tsconfig.test.json`. Never set `ignoreEffectWarningsInTscExitCode`.
 
@@ -66,7 +65,7 @@ Zero pending is the policy for every lint rule. A rule that fails when first tur
 
 Unused disables are errors, so a disable goes when its finding does. Moving a rule from the pending map into the policy map as a plain `off` passes the checker; treat it as a policy change the user decides, not a way to empty the map.
 
-Accepted gaps, which pass the checker and need no fix: `categories: { suspicious: "warn" }` stays in machines, outfitting-manager and manifold's `admin`, and no check sees a category; pending counts are not compared with a lint run; packages that lint through `vp lint` are skipped by the lint rules; `@effect/tsgo` preset rules at `warn` are the preset's policy; `oxfmt --check` reads Markdown and YAML on the skip list, so a badly formatted README-only change passes until the next code change.
+Accepted gaps, which pass the checker and need no fix: a `categories: { suspicious: "warn" }` entry may stay where a repo has one, and no check sees a category; pending counts are not compared with a lint run; packages that lint through `vp lint` are skipped by the lint rules; `@effect/tsgo` preset rules at `warn` are the preset's policy; `oxfmt --check` reads Markdown and YAML on the skip list, so a badly formatted README-only change passes until the next code change.
 
 ## Workflows
 
@@ -92,9 +91,9 @@ Derive the excludes from what the build reads:
 
 1. Start from the base list. Public: `*README.md`, `*AGENTS.md`, `*CLAUDE.md`, `LICENSE*`, `.agents/*`, `.zed/*`, `.vscode/*`, `.github/*`, `.gitignore`, `tools/*`, `oxlint.config.ts`, `oxfmt.config.ts`, `.oxfmtrc.json`, `standard.config.ts`. Private: only the first nine, `*README.md` through `.gitignore`, because the build is the only check and lint, format and standard configs change what `check` reports. Drop entries for paths the repo does not have.
 2. Public only: add packages and paths the deploy never reads, such as `cli/*` or `test/*`. Trace `ci:deploy` through every script it runs, every file those scripts copy into assets, and every import of the deployed packages. manifold's deploy reads `scripts/*`, `LICENSE` and `ATTRIBUTIONS.md`, so none of those may be excluded there.
-3. Private only: add host files that no package reads and `check` does not cover, as machines does with `backups/*` and `*.nix`. Leave `.github/*` off when the repo has workflow files and runs `standard:check`, which reads them.
+3. Private only: add host files that no package reads and `check` does not cover, such as backup manifests or `*.nix` host config. Leave `.github/*` off when the repo has workflow files and runs `standard:check`, which reads them.
 4. Never exclude `package.json`, `bun.lock`, `bunfig.toml` or `tsconfig*`.
-5. Give every entry a reason, and record the triggers, commands and exclude list as a table in the repo's README, as `machines/.github/README.md` does. A new path that is not code goes on the list in the same change.
+5. Give every entry a reason, and record the triggers, commands and exclude list as a table in the repo's README. A new path that is not code goes on the list in the same change.
 
 You write the repo side: scripts, the README settings table and the exclude list with reasons. The user changes Cloudflare: triggers, commands, watch paths, variables and cache are dashboard settings. End with the exact settings to enter, and say that renaming a script the dashboard calls breaks the build until the dashboard changes too. Branch rules on GitHub are shared state; ask before changing them.
 
