@@ -1,5 +1,5 @@
 ---
-name: ts-standard
+name: applying-ts-standard
 description: "Applies jfalava's TypeScript scripts and workflows standard, enforced by @jfalava/ts-standard, to a Bun repo: package.json script names and fan-out, exact pins, effect-tsgo typecheck, oxlint with the anti-slop plugins and the zero-pending policy, GitHub ci.yml, release.yml and Dependabot, Cloudflare Workers Builds triggers and watch-path excludes, and standard.config.ts. Use when setting up a new TypeScript repo, bringing an existing one into line, fixing `standard:check` or lint findings, adding or renaming scripts, editing CI workflows or oxlint config, or deciding a Workers Builds exclude list. Not for Rust, Astro-only content edits, or Cloudflare product choice."
 ---
 
