@@ -4,6 +4,8 @@ Checks a Bun repo against the TypeScript scripts and workflows standard: the `pa
 
 It is a standalone checker, not an oxlint plugin, because oxlint only lints JavaScript and TypeScript: given a `package.json`, a `tsconfig.json` or a workflow, oxlint 1.95.0 reports `No files found to lint`, and its plugin API has no hook for other file types.
 
+An agent skill for applying the standard to a new or existing repo is in [`skills/ts-standard`](../skills/ts-standard/SKILL.md).
+
 ## Wiring it into a repo
 
 1. Add it, with an exact version as the standard requires:

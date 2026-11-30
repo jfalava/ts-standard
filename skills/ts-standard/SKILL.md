@@ -1,0 +1,135 @@
+---
+name: ts-standard
+description: "Applies jfalava's TypeScript scripts and workflows standard, enforced by @jfalava/ts-standard, to a Bun repo: package.json script names and fan-out, exact pins, effect-tsgo typecheck, oxlint with the anti-slop plugins and the zero-pending policy, GitHub ci.yml, release.yml and Dependabot, Cloudflare Workers Builds triggers and watch-path excludes, and standard.config.ts. Use when setting up a new TypeScript repo, bringing an existing one into line, fixing `standard:check` or lint findings, adding or renaming scripts, editing CI workflows or oxlint config, or deciding a Workers Builds exclude list. Not for Rust, Astro-only content edits, or Cloudflare product choice."
+---
+
+# TypeScript scripts and workflows standard
+
+The standard is the Amp artifact https://ampcode.com/artifacts/typescript-scripts-and-workflows-standard-3e84ac43-b242-4823-a34e-f17c82bbaac4. Read it with the artifact tool when a case below is not covered or you need a reason or a per-repo note; it is the source of truth, and this skill summarizes the decisions. The checker is `@jfalava/ts-standard`; its rule list is `.github/README.md` in https://github.com/jfalava/ts-standard (also `~/code/ts-standard` on oci-box). `bun run standard:check` decides whether a repo complies, so run it instead of reasoning about compliance.
+
+Copy from the reference repos in `~/code` instead of writing from memory:
+
+- `canary`: a single package (scripts, pins, `oxlint.config.ts`, `ci.yml`).
+- `outfitting-manager`, `manifold`, `machine-memory`: Effect monorepos (catalog, root fan-out, `tsconfig.base.json`, root `oxlint.config.ts` exporting `base` and `antiSlopEffect`, `bunfig.toml`, release workflow).
+- `lazyotp`: `.github/workflows/ci.yml`, identical to `reference/ci.yml` in the ts-standard package.
+- `machines`: a private repo gated only by Workers Builds, with the settings table in `.github/README.md`.
+
+## Scripts
+
+Every package with TypeScript defines these names, each with one meaning. A package leaves a verb out only when it has nothing to do, such as `test` with no tests.
+
+- `lint`: read-only, `oxlint --type-aware --type-check`. `lint:fix` is the same with `--fix`.
+- `format`: writes, `oxfmt`. `format:check` is `oxfmt --check`.
+- `typecheck`: `effect-tsgo tsrs --noEmit`, never plain `tsrs --noEmit`, which silently passes when the patch did not run. Astro packages use `astro check`; Pulumi packages use `tsc --noEmit`.
+- `test`: runs once and exits (`vitest run` or `bun test`), with no network, credentials or deployed infrastructure. Suites that need those are `test:integration` and stay out of `test`.
+- `check`: the read-only gate, exactly `bun run lint && bun run format:check && bun run typecheck && bun run test`, followed only by the package's `bun run <thing>:check` scripts. Every `<thing>:check` must be reached from `check`. Nothing reached from `check` may write a tracked file.
+- `fix`: exactly `bun run lint:fix && bun run format`. This is the only command that rewrites files.
+- `build`: produces the artifact and nothing else. Release targets are `build:<os>-<arch>`.
+- `ci:build` and `ci:deploy`: root only, for Workers Builds. `ci:build` is `bun run check`, or `bun run check && bun run build` when the deploy needs built output. `ci:deploy` is the non-interactive deploy (`--yes`) and runs no checks.
+- `plan`, `deploy`, `destroy`: `plan` is `alchemy plan`; `deploy` and `destroy` are interactive. All four deploy scripts name the same explicit target (`--stage prod`, `--stack`, or a variable assignment in front). Read the deployed stage from `alchemy state` before adding a `--stage`, because a new name creates a second stack.
+
+Names for everything else: a variant is `<verb>:<variant>` (`test:workers`, `lint:astro`); a read-only verifier of a generator is `<thing>:check`. Aggregates call `bun run test`, never bare `bun test`. No `bunx` or `bun x`, no `pre<script>` hooks besides `prepare`, no `--filter`, no `:global` suffix. A script works on a fresh clone after `bun install`, generating any input it needs.
+
+In a workspace repo the root uses the same names and fans out:
+
+- `check` is `bun run --workspaces check` with no `--if-present`, so a package without `check` fails the gate. Repo-wide checks (root `oxfmt --check`, `bun run standard:check`) chain after it. Only a repo-wide prerequisite may run before it.
+- Every other verb is `bun run --workspaces --if-present <verb>`.
+- Delegating to one package uses `bun run --cwd <pkg> <script>`, and only for `dev` and the deploy scripts. There are no root shortcuts such as `test:cli`.
+- Workspace package `lint` and `lint:fix` also pass `--report-unused-disable-directives-severity=error`, because the preset's unused-directive option is root-only.
+
+When `check` used to be a fixer in a repo, update its `AGENTS.md` and README in the same change, or agents keep running `check` expecting autofixes.
+
+## Typecheck and pins
+
+- Root `prepare` is exactly `effect-tsgo patch --no-typescript --tsrs --oxlint`. It runs on every `bun install`. `--no-typescript` is required when no native `typescript` package is installed, and only Astro and Pulumi packages may depend on `typescript`. Never install with `--ignore-scripts`.
+- Root `packageManager` is `bun@1.4.5`, the only place the bun version lives. `bun-types` or `@types/bun` uses the same version. Workflows and Workers Builds read it; remove `bun-version:` inputs and `BUN_VERSION` build variables.
+- Workspace repos keep tool versions exact in a root catalog and reference them as `catalog:build`. The current set is `@cloudflare/oxlint-config` 0.2.0, `@effect/tsgo` 0.74.1, `@jfalava/ts-standard` 0.3.3, `@oxlint/plugins` 1.95.0, `oxfmt` 0.80.0, `oxlint` 1.95.0, `tsrs` 7.1.0-beta.tsrs5. All seven are root `devDependencies`. Single-package repos use the same exact versions in `devDependencies`. Every dependency is an exact version. No `oxlint-tsgolint`.
+- Bump `@effect/tsgo`, `tsrs` and `oxlint` (with `@oxlint/plugins`) in one change; `prepare` fails the install with `UnsupportedTargetPackageVersionError` on an unsupported pair. Check the newest pins in `outfitting-manager/package.json` before adding them to a new repo.
+- `bunfig.toml` sets `minimumReleaseAge = 86400` and lists in `minimumReleaseAgeExcludes`, by exact name, `@jfalava/ts-standard`, `@effect/tsgo` and its seven `@effect/tsgo-<platform>` packages. A scope glob such as `@jfalava/*` excludes nothing.
+- tsconfig: one base (`tsconfig.base.json` in a workspace repo, `tsconfig.json` otherwise) with `$schema` `./node_modules/@effect/tsgo/schema.json`, `noEmit: true`, `strict`, `noUncheckedIndexedAccess`, and a `plugins` entry named `@effect/language-service`. Without that entry Effect diagnostics are off and typecheck passes on a floating Effect. Each package has one `tsconfig.json` that extends the base, sets no strict flags or `plugins`, and includes its tests; no `tsconfig.test.json`. Never set `ignoreEffectWarningsInTscExitCode`.
+
+## Lint
+
+The root `oxlint.config.ts` builds on `@cloudflare/oxlint-config`: it splits off the preset's root-only options with `const { options: presetOptions, ...preset } = cloudflare`, exports an options-free `base`, and its default export spreads `base` with `options: { ...presetOptions, typeAware: true, typeCheck: true }`. It sets `categories.correctness`. Effect repos add `recommended` from `@effect/tsgo/oxlint-presets`. Package configs spread `base`; never use `extends`, which drops `env` and `overrides`.
+
+The anti-slop rules come from the package, loaded by absolute path so every workspace config resolves them the same way:
+
+- `anti-slop`, from `fileURLToPath(import.meta.resolve("@jfalava/ts-standard/oxlint"))`, in every config: `no-module-mocking` and `require-safety-comment-for-type-assertion`.
+- `anti-slop-effect`, from `@jfalava/ts-standard/oxlint/effect`, in exactly the packages whose `package.json` lists `effect` as a direct dependency, and nowhere else, because its rules match code shape and report non-Effect code: `no-manual-effect-error-tag`, `no-manual-tag-comparison`, `no-manual-tagged-construction`, `no-service-constructor-imports`, `prefer-effect-match`. Copy outfitting-manager's `antiSlopEffect` export and add it in those packages.
+- Every kept rule is at `error`. Delete any vendored `tools/oxlint/anti-slop` folder; the checker fails while it exists.
+
+Zero pending is the policy for every lint rule. A rule that fails when first turned on may go into a pending map as `"<rule>": "off", // <count>`, but the map is a to-do list that ends empty. A rule at `warn` counts as pending too, because warnings fail nothing. Clear each finding by fixing it, or silence it with one of three forms, each naming one rule and carrying a reason after `--`:
+
+- Default: `// oxlint-disable-next-line <rule> -- <reason>` on the line above.
+- A file that is one repeated pattern: one `// oxlint-disable <rule> -- <reason>` at the top of the file.
+- A single if/else chain: `// oxlint-disable <rule> -- <reason>` before it and `// oxlint-enable <rule>` after it. A pair without its enable disables to the end of the file.
+
+Unused disables are errors, so a disable goes when its finding does. Moving a rule from the pending map into the policy map as a plain `off` passes the checker; treat it as a policy change the user decides, not a way to empty the map.
+
+Accepted gaps, which pass the checker and need no fix: `categories: { suspicious: "warn" }` stays in machines, outfitting-manager and manifold's `admin`, and no check sees a category; pending counts are not compared with a lint run; packages that lint through `vp lint` are skipped by the lint rules; `@effect/tsgo` preset rules at `warn` are the preset's policy; `oxfmt --check` reads Markdown and YAML on the skip list, so a badly formatted README-only change passes until the next code change.
+
+## Workflows
+
+Public repos gate on GitHub. Copy `reference/ci.yml` from the ts-standard package (`node_modules/@jfalava/ts-standard/reference/ci.yml`) unchanged: it runs on every branch push and pull request, its `changes` job (pinned `dorny/paths-filter`, `predicate-quantifier: some-with-excludes`) decides whether `check` runs, and `check` runs `bun install --frozen-lockfile` then `bun run check`. Edit only the filter list or add jobs and filters, and declare each addition in `standard.config.ts` under `ci`. Never add `paths-ignore` to the trigger: a skipped workflow leaves the required check pending. The branch rule requires the job named `check`, never `changes`.
+
+- Pin every action to a 40-character SHA with a `# v<version>` comment, and add `.github/dependabot.yml` with a `github-actions` entry so the pins move.
+- Every workflow has top-level `permissions`, a `concurrency` group and `timeout-minutes` on each job. `run:` steps call bun only as `bun install --frozen-lockfile` or `bun run <script>`.
+- `release.yml` triggers on tags `v*` only. Release tags are plain `v<version>`, monorepos included; there is no `cli-v` or other prefix. It checks the tag against the released package's version (`test "${GITHUB_REF_NAME#v}" = "$(jq -r .version package.json)"`), runs `bun run check`, builds with the `build:<target>` scripts in a matrix, and deploys nothing.
+
+Private repos set `visibility: "private"` in `standard.config.ts`, have no `ci.yml`, and use Workers Builds as their only check.
+
+Deploys always run on Workers Builds; no workflow deploys and no Cloudflare token goes into GitHub secrets.
+
+- Public repo: one trigger, on the deploy branch (`main`, or `stable` in machine-memory, manifold and outfitting-manager), build command `bun run ci:build`, deploy command `bun run ci:deploy`. Delete a non-production trigger only after `ci.yml` and the branch rule exist.
+- Private repo: production trigger on the deploy branch with `bun run ci:build` and `bun run ci:deploy`, plus a non-production trigger on every other branch with `bun run ci:build` and deploy command `true`.
+- Both: build cache on, no `BUN_VERSION` variable.
+
+## Workers Builds watch paths
+
+Every trigger includes `*` and carries an exclude list. Cloudflare evaluates excludes first, so a push touching only excluded paths starts no build, and a new path builds by default. Patterns match from the start of the path and take a wildcard only at the start or end: `oxlint.config.ts` is the root file only, `*README.md` is every README, a directory needs `/*` (`common/` without it is a literal path and matches nothing).
+
+Derive the excludes from what the build reads:
+
+1. Start from the base list. Public: `*README.md`, `*AGENTS.md`, `*CLAUDE.md`, `LICENSE*`, `.agents/*`, `.zed/*`, `.vscode/*`, `.github/*`, `.gitignore`, `tools/*`, `oxlint.config.ts`, `oxfmt.config.ts`, `.oxfmtrc.json`, `standard.config.ts`. Private: only the first nine, `*README.md` through `.gitignore`, because the build is the only check and lint, format and standard configs change what `check` reports. Drop entries for paths the repo does not have.
+2. Public only: add packages and paths the deploy never reads, such as `cli/*` or `test/*`. Trace `ci:deploy` through every script it runs, every file those scripts copy into assets, and every import of the deployed packages. manifold's deploy reads `scripts/*`, `LICENSE` and `ATTRIBUTIONS.md`, so none of those may be excluded there.
+3. Private only: add host files that no package reads and `check` does not cover, as machines does with `backups/*` and `*.nix`. Leave `.github/*` off when the repo has workflow files and runs `standard:check`, which reads them.
+4. Never exclude `package.json`, `bun.lock`, `bunfig.toml` or `tsconfig*`.
+5. Give every entry a reason, and record the triggers, commands and exclude list as a table in the repo's README, as `machines/.github/README.md` does. A new path that is not code goes on the list in the same change.
+
+You write the repo side: scripts, the README settings table and the exclude list with reasons. The user changes Cloudflare: triggers, commands, watch paths, variables and cache are dashboard settings. End with the exact settings to enter, and say that renaming a script the dashboard calls breaks the build until the dashboard changes too. Branch rules on GitHub are shared state; ask before changing them.
+
+## `standard.config.ts`
+
+A repo needs it only where it differs from the defaults (public, every package `oxc`):
+
+```ts
+import { defineStandard } from "@jfalava/ts-standard";
+
+export default defineStandard({
+  visibility: "private",
+  toolchains: { docs: "astro" },
+  ci: { ignoreAdd: ["LICENSES/**"], jobs: ["rust"] },
+  exceptions: [
+    {
+      rule: "scripts/check-runs-own-checks",
+      where: "docs",
+      script: "licenses:check",
+      why: "Needs the network.",
+    },
+  ],
+});
+```
+
+Every exception has a `why` and a matching row in the README's exceptions table. An exception that matches nothing fails as `standard/stale-exception`. Exceptions for `lint/anti-slop` or `lint/pending` must name exactly `<pkg>:<plugin>/<rule>` or `<pkg>:<rule>`; a broader `where` fails as `standard/broad-exception`. Prefer fixing the repo to adding an exception.
+
+Root `check` ends with `bun run standard:check`, and `standard:check` is `ts-standard`. It exits 1 on any error; `workflows/reference-pins` is the only warning. `ts-standard --json` gives machine-readable findings.
+
+## Applying the standard to a repo
+
+1. Read the repo: `git status`, `gh repo view --json visibility`, workspace or single package, which packages list `effect`, the deploy branch, and the current scripts, workflows and README settings table. For a new repo, copy the nearest reference repo's files instead of starting blank.
+2. Add the pins, `prepare`, `bunfig.toml` and tsconfig base, then run `bun install`. Confirm `node_modules/.bin/tsrs --version` contains `+effect-tsgo`; without it the patch did not run.
+3. Rename and rewrite scripts, then the root fan-out and `ci:build` and `ci:deploy`.
+4. Write `oxlint.config.ts` and the package configs with the anti-slop plugins. Run `bun run lint` and clear every finding by the zero-pending policy.
+5. Add the workflows and Dependabot (public) or set `visibility: "private"`, add `standard.config.ts` only if needed, and update the README tables and any `AGENTS.md` that names the old scripts.
+6. Verify: `bun run fix`, then `bun run check` from a clean tree, then `git status --porcelain` empty (proves `check` is read-only), then `bun run standard:check` with 0 errors. For a public repo, confirm the `check` job is green on the pushed commit.
+7. Report the Cloudflare and GitHub settings the user must change, with the exact values.
