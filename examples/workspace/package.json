@@ -1,0 +1,63 @@
+{
+  "name": "example-monorepo",
+  "private": true,
+  "workspaces": {
+    "packages": [
+      "api",
+      "cli",
+      "iac"
+    ],
+    "catalogs": {
+      "build": {
+        "@cloudflare/oxlint-config": "0.2.0",
+        "@effect/tsgo": "0.74.1",
+        "@jfalava/ts-standard": "0.3.5",
+        "@oxlint/plugins": "1.95.0",
+        "bun-types": "1.4.5",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "tsrs": "7.1.0-beta.tsrs5",
+        "vitest": "5.1.2"
+      },
+      "types": {
+        "@cloudflare/workers-types": "5.20261128.1",
+        "@types/node": "26.6.11"
+      },
+      "effect": {
+        "@effect/platform-bun": "4.1.6",
+        "effect": "4.1.6"
+      },
+      "iac": {
+        "alchemy": "2.0.0-beta.87"
+      }
+    }
+  },
+  "type": "module",
+  "scripts": {
+    "check": "bun run --workspaces check && oxfmt --check && bun run standard:check",
+    "ci:build": "bun run check",
+    "ci:deploy": "bun run --cwd iac ci:deploy",
+    "deploy": "bun run --cwd iac deploy",
+    "destroy": "bun run --cwd iac destroy",
+    "dev": "bun run --cwd iac dev",
+    "fix": "bun run --workspaces --if-present fix && oxfmt",
+    "format": "bun run --workspaces --if-present format && oxfmt",
+    "format:check": "bun run --workspaces --if-present format:check && oxfmt --check",
+    "lint": "bun run --workspaces --if-present lint",
+    "plan": "bun run --cwd iac plan",
+    "prepare": "effect-tsgo patch --no-typescript --tsrs --oxlint",
+    "standard:check": "ts-standard",
+    "test": "bun run --workspaces --if-present test",
+    "typecheck": "bun run --workspaces --if-present typecheck"
+  },
+  "devDependencies": {
+    "@cloudflare/oxlint-config": "catalog:build",
+    "@effect/tsgo": "catalog:build",
+    "@jfalava/ts-standard": "catalog:build",
+    "@oxlint/plugins": "catalog:build",
+    "oxfmt": "catalog:build",
+    "oxlint": "catalog:build",
+    "tsrs": "catalog:build"
+  },
+  "packageManager": "bun@1.4.5"
+}

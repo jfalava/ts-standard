@@ -1,6 +1,6 @@
 # Wiring it into a repo
 
-1. Add it, with an exact version as the standard requires:
+1. Add it, with an exact version as the standard requires. `examples/` has complete files to copy from.
 
    ```sh
    bun add --dev --exact @jfalava/ts-standard

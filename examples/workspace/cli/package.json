@@ -1,0 +1,36 @@
+{
+  "name": "@example/cli",
+  "version": "0.1.0",
+  "private": true,
+  "bin": {
+    "example": "index.ts"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "mkdir -p dist && bun build --compile index.ts --outfile dist/example",
+    "build:darwin-arm64": "mkdir -p dist && bun build --compile --target=bun-darwin-arm64 index.ts --outfile dist/example-darwin-arm64",
+    "build:linux-arm64": "mkdir -p dist && bun build --compile --target=bun-linux-arm64 index.ts --outfile dist/example-linux-arm64",
+    "build:linux-x64": "mkdir -p dist && bun build --compile --target=bun-linux-x64 index.ts --outfile dist/example-linux-x64",
+    "build:windows-x64": "mkdir -p dist && bun build --compile --target=bun-windows-x64 index.ts --outfile dist/example-windows-x64.exe",
+    "check": "bun run lint && bun run format:check && bun run typecheck && bun run test",
+    "fix": "bun run lint:fix && bun run format",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "lint": "oxlint --type-aware --type-check --report-unused-disable-directives-severity=error",
+    "lint:fix": "oxlint --type-aware --type-check --report-unused-disable-directives-severity=error --fix",
+    "test": "vitest run",
+    "typecheck": "effect-tsgo tsrs --noEmit"
+  },
+  "dependencies": {
+    "@effect/platform-bun": "catalog:effect",
+    "effect": "catalog:effect"
+  },
+  "devDependencies": {
+    "@oxlint/plugins": "catalog:build",
+    "bun-types": "catalog:build",
+    "oxfmt": "catalog:build",
+    "oxlint": "catalog:build",
+    "tsrs": "catalog:build",
+    "vitest": "catalog:build"
+  }
+}
