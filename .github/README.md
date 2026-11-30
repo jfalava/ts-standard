@@ -17,4 +17,5 @@ It is a standalone checker, not an oxlint plugin, because oxlint lints only Java
   - [Lint](../docs/lint.md): the oxlint preset, the anti-slop plugins, pending rules and known gaps.
   - [tsconfig](../docs/tsconfig.md): the base config, the Effect plugin entry and strict flags.
   - [Workflows](../docs/workflows.md): `ci.yml` against the reference, action pins, Dependabot and release workflows.
+- [Examples](../examples/README.md): a single-package repo, a workspace repo and the GitHub files, each passing with no findings.
 - [Agent skill](../skills/applying-ts-standard/SKILL.md): applying the standard to a new or existing repo.

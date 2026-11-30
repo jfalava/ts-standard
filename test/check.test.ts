@@ -67,6 +67,31 @@ describe("golden: the six repos", () => {
   }
 });
 
+// The package ships examples/ for repos to copy, so each must pass with the GitHub files beside it.
+describe("examples pass with no findings", () => {
+  const examples = join(root, "examples");
+  for (const name of ["package", "workspace"]) {
+    test(name, () => {
+      const dir = mkdtempSync(join(fixtures, ".variant-"));
+      try {
+        cpSync(join(examples, name), dir, { recursive: true });
+        cpSync(join(root, "reference/ci.yml"), join(dir, ".github/workflows/ci.yml"));
+        cpSync(join(examples, "github/dependabot.yml"), join(dir, ".github/dependabot.yml"));
+        if (name === "workspace") {
+          cpSync(join(examples, "github/release.yml"), join(dir, ".github/workflows/release.yml"));
+        }
+        const result = check(dir, {});
+        expect({ errors: rows(result.errors), warnings: rows(result.warnings) }).toEqual({
+          errors: [],
+          warnings: [],
+        });
+      } finally {
+        rmSync(dir, { recursive: true });
+      }
+    });
+  }
+});
+
 describe("drift fixtures", () => {
   // lazyotp with one change per rule, so each finding below has exactly one cause.
   test("single package", async () => {

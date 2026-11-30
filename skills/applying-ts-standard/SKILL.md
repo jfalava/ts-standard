@@ -7,11 +7,11 @@ description: "Applies jfalava's TypeScript scripts and workflows standard, enfor
 
 The checker is `@jfalava/ts-standard`. Its docs (`docs/` in https://github.com/jfalava/ts-standard, indexed from the README, and in an installed repo at `node_modules/@jfalava/ts-standard/docs/` from 0.3.4) list every rule and are the detail behind this skill; read the page for the area you are changing when a case below is not covered. `bun run standard:check` decides whether a repo complies, so run it instead of reasoning about compliance.
 
-Copy from the public reference repos on GitHub instead of writing from memory:
+Copy from the examples the package ships instead of writing from memory. They are in `node_modules/@jfalava/ts-standard/examples/` once the package is installed (from 0.3.5), and in `examples/` in the GitHub repo before that. Each passes `ts-standard` with no findings:
 
-- `jfalava/canary`: a single package (scripts, pins, `oxlint.config.ts`, `ci.yml`).
-- `jfalava/outfitting-manager`, `jfalava/manifold`, `jfalava/machine-memory`: Effect monorepos (catalog, root fan-out, `tsconfig.base.json`, root `oxlint.config.ts` exporting `base` and `antiSlopEffect`, `bunfig.toml`, release workflow).
-- `jfalava/lazyotp`: `.github/workflows/ci.yml`, identical to `reference/ci.yml` in the ts-standard package.
+- `examples/package/`: a single package without `effect` (`package.json`, `bunfig.toml`, `tsconfig.json`, `oxlint.config.ts`).
+- `examples/workspace/`: a workspace with a root catalog, `tsconfig.base.json`, a root `oxlint.config.ts` exporting `base` and `antiSlopEffect`, two packages that depend on `effect`, and an Alchemy `iac` package.
+- `examples/github/`: `dependabot.yml` and a tag-triggered `release.yml`. `ci.yml` is `reference/ci.yml`.
 
 ## Scripts
 
@@ -43,7 +43,7 @@ When `check` used to be a fixer in a repo, update its `AGENTS.md` and README in 
 - Root `prepare` is exactly `effect-tsgo patch --no-typescript --tsrs --oxlint`. It runs on every `bun install`. `--no-typescript` is required when no native `typescript` package is installed, and only Astro and Pulumi packages may depend on `typescript`. Never install with `--ignore-scripts`.
 - Root `packageManager` is `bun@1.4.5`, the only place the bun version lives. `bun-types` or `@types/bun` uses the same version. Workflows and Workers Builds read it; remove `bun-version:` inputs and `BUN_VERSION` build variables.
 - Workspace repos keep tool versions exact in a root catalog and reference them as `catalog:build`. The current set is `@cloudflare/oxlint-config` 0.2.0, `@effect/tsgo` 0.74.1, `@jfalava/ts-standard` 0.3.3, `@oxlint/plugins` 1.95.0, `oxfmt` 0.80.0, `oxlint` 1.95.0, `tsrs` 7.1.0-beta.tsrs5. All seven are root `devDependencies`. Single-package repos use the same exact versions in `devDependencies`. Every dependency is an exact version. No `oxlint-tsgolint`.
-- Bump `@effect/tsgo`, `tsrs` and `oxlint` (with `@oxlint/plugins`) in one change; `prepare` fails the install with `UnsupportedTargetPackageVersionError` on an unsupported pair. Check the newest pins in `jfalava/outfitting-manager`'s root `package.json` before adding them to a new repo.
+- Bump `@effect/tsgo`, `tsrs` and `oxlint` (with `@oxlint/plugins`) in one change; `prepare` fails the install with `UnsupportedTargetPackageVersionError` on an unsupported pair. Take the pins from the examples of the installed ts-standard version, and check npm for newer supported sets before a bump.
 - `bunfig.toml` sets `minimumReleaseAge = 86400` and lists in `minimumReleaseAgeExcludes`, by exact name, `@jfalava/ts-standard`, `@effect/tsgo` and its seven `@effect/tsgo-<platform>` packages. A scope glob such as `@jfalava/*` excludes nothing.
 - tsconfig: one base (`tsconfig.base.json` in a workspace repo, `tsconfig.json` otherwise) with `$schema` `./node_modules/@effect/tsgo/schema.json`, `noEmit: true`, `strict`, `noUncheckedIndexedAccess`, and a `plugins` entry named `@effect/language-service`. Without that entry Effect diagnostics are off and typecheck passes on a floating Effect. Each package has one `tsconfig.json` that extends the base, sets no strict flags or `plugins`, and includes its tests; no `tsconfig.test.json`. Never set `ignoreEffectWarningsInTscExitCode`.
 
@@ -54,7 +54,7 @@ The root `oxlint.config.ts` builds on `@cloudflare/oxlint-config`: it splits off
 The anti-slop rules come from the package, loaded by absolute path so every workspace config resolves them the same way:
 
 - `anti-slop`, from `fileURLToPath(import.meta.resolve("@jfalava/ts-standard/oxlint"))`, in every config: `no-module-mocking` and `require-safety-comment-for-type-assertion`.
-- `anti-slop-effect`, from `@jfalava/ts-standard/oxlint/effect`, in exactly the packages whose `package.json` lists `effect` as a direct dependency, and nowhere else, because its rules match code shape and report non-Effect code: `no-manual-effect-error-tag`, `no-manual-tag-comparison`, `no-manual-tagged-construction`, `no-service-constructor-imports`, `prefer-effect-match`. Copy outfitting-manager's `antiSlopEffect` export and add it in those packages.
+- `anti-slop-effect`, from `@jfalava/ts-standard/oxlint/effect`, in exactly the packages whose `package.json` lists `effect` as a direct dependency, and nowhere else, because its rules match code shape and report non-Effect code: `no-manual-effect-error-tag`, `no-manual-tag-comparison`, `no-manual-tagged-construction`, `no-service-constructor-imports`, `prefer-effect-match`. Copy the `antiSlopEffect` export from `examples/workspace/oxlint.config.ts` and add it in those packages.
 - Every kept rule is at `error`. Delete any vendored `tools/oxlint/anti-slop` folder; the checker fails while it exists.
 
 Zero pending is the policy for every lint rule. A rule that fails when first turned on may go into a pending map as `"<rule>": "off", // <count>`, but the map is a to-do list that ends empty. A rule at `warn` counts as pending too, because warnings fail nothing. Clear each finding by fixing it, or silence it with one of three forms, each naming one rule and carrying a reason after `--`:
@@ -79,7 +79,7 @@ Private repos set `visibility: "private"` in `standard.config.ts`, have no `ci.y
 
 Deploys always run on Workers Builds; no workflow deploys and no Cloudflare token goes into GitHub secrets.
 
-- Public repo: one trigger, on the deploy branch (`main`, or `stable` in machine-memory, manifold and outfitting-manager), build command `bun run ci:build`, deploy command `bun run ci:deploy`. Delete a non-production trigger only after `ci.yml` and the branch rule exist.
+- Public repo: one trigger, on the deploy branch (`main`, or a release branch such as `stable`), build command `bun run ci:build`, deploy command `bun run ci:deploy`. Delete a non-production trigger only after `ci.yml` and the branch rule exist.
 - Private repo: production trigger on the deploy branch with `bun run ci:build` and `bun run ci:deploy`, plus a non-production trigger on every other branch with `bun run ci:build` and deploy command `true`.
 - Both: build cache on, no `BUN_VERSION` variable.
 
@@ -90,7 +90,7 @@ Every trigger includes `*` and carries an exclude list. Cloudflare evaluates exc
 Derive the excludes from what the build reads:
 
 1. Start from the base list. Public: `*README.md`, `*AGENTS.md`, `*CLAUDE.md`, `LICENSE*`, `.agents/*`, `.zed/*`, `.vscode/*`, `.github/*`, `.gitignore`, `tools/*`, `oxlint.config.ts`, `oxfmt.config.ts`, `.oxfmtrc.json`, `standard.config.ts`. Private: only the first nine, `*README.md` through `.gitignore`, because the build is the only check and lint, format and standard configs change what `check` reports. Drop entries for paths the repo does not have.
-2. Public only: add packages and paths the deploy never reads, such as `cli/*` or `test/*`. Trace `ci:deploy` through every script it runs, every file those scripts copy into assets, and every import of the deployed packages. manifold's deploy reads `scripts/*`, `LICENSE` and `ATTRIBUTIONS.md`, so none of those may be excluded there.
+2. Public only: add packages and paths the deploy never reads, such as `cli/*` or `test/*`. Trace `ci:deploy` through every script it runs, every file those scripts copy into assets, and every import of the deployed packages. A deploy that runs `scripts/*` or copies `LICENSE` into its assets must not exclude them.
 3. Private only: add host files that no package reads and `check` does not cover, such as backup manifests or `*.nix` host config. Leave `.github/*` off when the repo has workflow files and runs `standard:check`, which reads them.
 4. Never exclude `package.json`, `bun.lock`, `bunfig.toml` or `tsconfig*`.
 5. Give every entry a reason, and record the triggers, commands and exclude list as a table in the repo's README. A new path that is not code goes on the list in the same change.
@@ -125,7 +125,7 @@ Root `check` ends with `bun run standard:check`, and `standard:check` is `ts-sta
 
 ## Applying the standard to a repo
 
-1. Read the repo: `git status`, `gh repo view --json visibility`, workspace or single package, which packages list `effect`, the deploy branch, and the current scripts, workflows and README settings table. For a new repo, copy the nearest reference repo's files instead of starting blank.
+1. Read the repo: `git status`, `gh repo view --json visibility`, workspace or single package, which packages list `effect`, the deploy branch, and the current scripts, workflows and README settings table. For a new repo, copy the matching example instead of starting blank.
 2. Add the pins, `prepare`, `bunfig.toml` and tsconfig base, then run `bun install`. Confirm `node_modules/.bin/tsrs --version` contains `+effect-tsgo`; without it the patch did not run.
 3. Rename and rewrite scripts, then the root fan-out and `ci:build` and `ci:deploy`.
 4. Write `oxlint.config.ts` and the package configs with the anti-slop plugins. Run `bun run lint` and clear every finding by the zero-pending policy.

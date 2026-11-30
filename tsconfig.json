@@ -23,7 +23,7 @@
     // Effect diagnostics, with the plugin's default exit policy.
     "plugins": [{ "name": "@effect/language-service" }]
   },
-  "include": ["*.ts", "src/**/*.ts", "test/**/*.ts"],
+  "include": ["*.ts", "src/**/*.ts", "test/**/*.ts", "examples/**/*.ts"],
   // Fixtures are copies of other repos' files, read as data.
   "exclude": ["test/fixtures"]
 }
