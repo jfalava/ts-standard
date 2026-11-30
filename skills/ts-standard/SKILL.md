@@ -5,7 +5,7 @@ description: "Applies jfalava's TypeScript scripts and workflows standard, enfor
 
 # TypeScript scripts and workflows standard
 
-The checker is `@jfalava/ts-standard`. Its README (`.github/README.md` in https://github.com/jfalava/ts-standard) lists every rule and is the detail behind this skill; read it when a case below is not covered. `bun run standard:check` decides whether a repo complies, so run it instead of reasoning about compliance.
+The checker is `@jfalava/ts-standard`. Its docs (`docs/` in https://github.com/jfalava/ts-standard, indexed from the README) list every rule and are the detail behind this skill; read the page for the area you are changing when a case below is not covered. `bun run standard:check` decides whether a repo complies, so run it instead of reasoning about compliance.
 
 Copy from the public reference repos on GitHub instead of writing from memory:
 
