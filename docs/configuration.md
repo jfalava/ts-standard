@@ -31,6 +31,16 @@ Toolchains set what `typecheck` must be: `effect-tsgo tsrs --noEmit` for `oxc` a
 
 ## Exceptions
 
-An exception covers every finding with the same `rule` whose `where` and `script` match. Omitting `where` or `script` matches any. A `where` of a file also covers its line findings, such as `.github/workflows/ci.yml:33`. Each needs a `why`; keep it in step with the exceptions table in the repo's README.
+An exception covers every finding with the same `rule` whose `where` and `script` match. Omitting `where` or `script` matches any. A `where` of a file also covers its line findings, such as `.github/workflows/ci.yml:33`. Each needs a `why`, and a row in the exceptions table of the repo's root `STANDARD.md`, which lists every exception with its `rule`, `where`, `script` and reason. Change the table in the same change as the exception.
+
+```md
+# Standard exceptions
+
+Exceptions to [@jfalava/ts-standard](https://github.com/jfalava/ts-standard) declared in `standard.config.ts`.
+
+| Rule                            | Where  | Script           | Why                                                      |
+| ------------------------------- | ------ | ---------------- | -------------------------------------------------------- |
+| `scripts/check-runs-own-checks` | `docs` | `licenses:check` | Needs cargo and the network, which Workers Builds lacks. |
+```
 
 An exception that covers nothing is itself an error, `standard/stale-exception`, so the list shrinks when the repo catches up with the standard. An exception for `lint/anti-slop` or `lint/pending` names what it excuses, `<package dir>:<plugin>` or `<package dir>:<rule>`, and matches only that; one without, such as `where: "."`, would excuse a whole package and is an error, `standard/broad-exception`.
