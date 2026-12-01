@@ -12,7 +12,7 @@ export interface Exception {
   readonly where?: string;
   /** Script name, for script rules. Omit to match every script. */
   readonly script?: string;
-  /** Why the repo differs. Keep it in step with the README's exceptions table. */
+  /** Why the repo differs. Keep it in step with the exceptions table in the repo's root `STANDARD.md`. */
   readonly why: string;
 }
 

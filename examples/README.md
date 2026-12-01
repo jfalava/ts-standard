@@ -6,4 +6,4 @@ Files that pass `ts-standard` with no findings, to copy into a repo and rename. 
 - `workspace/`: a workspace repo with a root catalog and three packages. `api` and `cli` depend on `effect` and add the `anti-slop-effect` plugin; `iac` deploys with Alchemy and does not. The root has `tsconfig.base.json` and an `oxlint.config.ts` that exports `base` and `antiSlopEffect`.
 - `github/`: `dependabot.yml` and a tag-triggered `release.yml` for the workspace's `cli`. `ci.yml` is `reference/ci.yml`.
 
-Add `standard.config.ts` only where a repo differs from the defaults; see `docs/configuration.md`.
+Add `standard.config.ts` only where a repo differs from the defaults, and list its exceptions in a root `STANDARD.md`; see `docs/configuration.md`.

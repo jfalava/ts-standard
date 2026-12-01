@@ -9,7 +9,7 @@ It is a standalone checker, not an oxlint plugin, because oxlint lints only Java
 ## Docs
 
 - [Wiring it into a repo](../docs/setup.md): install, `bunfig.toml`, the `standard:check` script and the CLI.
-- [`standard.config.ts`](../docs/configuration.md): visibility, toolchains, `ci.yml` additions and exceptions.
+- [`standard.config.ts`](../docs/configuration.md): visibility, toolchains, `ci.yml` additions, and exceptions with their `STANDARD.md` table.
 - Rules. Every rule is an error except `workflows/reference-pins`, a warning that prints and does not fail. A package is a workspace package in a workspace repo, or the root in a single-package repo.
   - [Scripts](../docs/scripts.md): script names and bodies, `check` and `fix`, the root fan-out and `ci:build`.
   - [Deploy](../docs/deploy.md): `plan`, `deploy`, `ci:deploy` and `destroy`.
