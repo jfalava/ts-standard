@@ -1,6 +1,6 @@
 {
   "name": "@jfalava/ts-standard",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "description": "Checks a Bun repo against the TypeScript scripts and workflows standard: package.json scripts, pins, tsconfig, lint setup and GitHub workflows. Also ships the anti-slop oxlint plugins the standard uses.",
   "license": "MIT",
   "repository": {
@@ -15,6 +15,7 @@
     "reference",
     "docs",
     "examples",
+    "skills",
     "dist",
     "oxlint/LICENSE",
     "oxlint/UPSTREAM.md"
