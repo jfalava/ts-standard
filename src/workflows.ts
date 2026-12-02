@@ -107,6 +107,24 @@ const runLines = (wf: any): { job: string; line: string }[] =>
     ),
   );
 
+/** `release.yml`, or a prefixed one such as `manifold-cli-release.yml`. */
+const RELEASE_NAME = /(?:^|-)release\.ya?ml$/;
+
+/** Publishes a package or a GitHub release, whatever the workflow is named. */
+const publishes = (wf: any): boolean =>
+  Object.values<any>(wf.jobs ?? {}).some((j) =>
+    (j.steps ?? []).some(
+      (s: any) => typeof s.uses === "string" && s.uses.startsWith("softprops/action-gh-release"),
+    ),
+  ) ||
+  runLines(wf).some(({ line }) =>
+    parseScript(line).some(({ argv: [bin, sub, arg] }) =>
+      ["npm", "bun", "pnpm", "yarn"].includes(bin!)
+        ? sub === "publish"
+        : bin === "gh" && sub === "release" && arg === "create",
+    ),
+  );
+
 export const workflowRules = (repo: Repo): Finding[] => {
   const out: Finding[] = [];
   const f = (rule: string, where: string, message: string) => out.push({ rule, where, message });
@@ -259,6 +277,16 @@ export const workflowRules = (repo: Repo): Finding[] => {
     }
 
     const tags = wf.on?.push?.tags;
+    if (
+      (tags !== undefined || RELEASE_NAME.test(name) || publishes(wf)) &&
+      JSON.stringify(wf.on) !== JSON.stringify({ push: { tags: ["v*"] } })
+    ) {
+      f(
+        "workflows/release-trigger",
+        where,
+        `triggers on \`${JSON.stringify(wf.on)}\`; a release workflow runs on \`push: tags: ["v*"]\` only`,
+      );
+    }
     if (tags !== undefined) {
       out.push(...releaseRules(repo, where, wf));
     }
