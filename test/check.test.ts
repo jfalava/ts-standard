@@ -434,6 +434,84 @@ describe("lint/pending: a rule the repo sets to warn carries its count", () => {
   });
 });
 
+// lazyotp's release.yml runs on `v*` tags and publishes a GitHub release; each case changes one
+// thing about it. The other release rules key on a tag trigger, so this rule alone catches the rest.
+describe("workflows/release-trigger: a release workflow runs on `v*` tags only", () => {
+  const release = (dir: string) => join(dir, ".github", "workflows", "release.yml");
+  const tagsOnly = 'push:\n    tags: ["v*"]';
+  const trigger = (result: Result) =>
+    rows(result.errors).filter(([rule]) => rule === "workflows/release-trigger");
+
+  test("release.yml on a branch push, and its exception", async () => {
+    const branch = (dir: string) =>
+      replaceIn(release(dir), tagsOnly, "push:\n    branches: [main]");
+    expect(rows((await variant(join("repos", "lazyotp"), branch)).errors)).toEqual([
+      ["workflows/release-trigger", ".github/workflows/release.yml", null],
+    ]);
+    const excepted = await variant(join("repos", "lazyotp"), (dir) => {
+      branch(dir);
+      writeFileSync(
+        join(dir, "standard.config.ts"),
+        `export default { exceptions: [{ rule: "workflows/release-trigger", where: ".github/workflows/release.yml", why: "test" }] };`,
+      );
+    });
+    expect([excepted.errors, excepted.excepted]).toEqual([[], 1]);
+  });
+
+  test("a prefixed tag or a second trigger", async () => {
+    const prefixed = await variant(join("repos", "lazyotp"), (dir) =>
+      replaceIn(release(dir), '["v*"]', '["cli-v*"]'),
+    );
+    expect(trigger(prefixed)).toEqual([
+      ["workflows/release-trigger", ".github/workflows/release.yml", null],
+    ]);
+    const dispatch = await variant(join("repos", "lazyotp"), (dir) =>
+      replaceIn(release(dir), tagsOnly, `${tagsOnly}\n  workflow_dispatch:`),
+    );
+    expect(trigger(dispatch)).toEqual([
+      ["workflows/release-trigger", ".github/workflows/release.yml", null],
+    ]);
+  });
+
+  test("a workflow of another name that publishes", async () => {
+    const ghRelease = await variant(join("repos", "lazyotp"), (dir) => {
+      const text = readFileSync(release(dir), "utf8").replace(
+        tagsOnly,
+        "push:\n    branches: [main]",
+      );
+      rmSync(release(dir));
+      writeFileSync(join(dir, ".github", "workflows", "ship.yml"), text);
+    });
+    expect(rows(ghRelease.errors)).toEqual([
+      ["workflows/release-trigger", ".github/workflows/ship.yml", null],
+    ]);
+    const npm = await variant(join("repos", "lazyotp"), (dir) =>
+      writeFileSync(
+        join(dir, ".github", "workflows", "npm.yml"),
+        `on:
+  push:
+    branches: [main]
+concurrency: npm
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          for tarball in */*.tgz; do
+            npm publish "./$tarball" --access public
+          done
+`,
+      ),
+    );
+    expect(rows(npm.errors)).toEqual([
+      ["workflows/release-trigger", ".github/workflows/npm.yml", null],
+    ]);
+  });
+});
+
 describe("severity", () => {
   // lazyotp with one action pinned to a different SHA than the reference.
   test("a warning alone passes", async () => {
