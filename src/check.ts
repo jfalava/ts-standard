@@ -1,3 +1,4 @@
+import { architectureRules } from "./architecture.ts";
 import type { Exception, StandardConfig } from "./config.ts";
 import type { Finding } from "./finding.ts";
 import { lintRules } from "./lint.ts";
@@ -9,7 +10,7 @@ import { workflowRules } from "./workflows.ts";
 export type Severity = "error" | "warn";
 
 /** Rules that print but do not fail. Every other rule is an error. */
-const WARN_RULES: ReadonlySet<string> = new Set(["workflows/reference-pins"]);
+const WARN_RULES: ReadonlySet<string> = new Set(["workflows/reference-pins", "architecture/size"]);
 
 export const severityOf = (rule: string): Severity => (WARN_RULES.has(rule) ? "warn" : "error");
 
@@ -44,6 +45,7 @@ export const check = (root: string, config: StandardConfig): Result => {
     ...pinRules(repo),
     ...lintRules(repo),
     ...workflowRules(repo),
+    ...architectureRules(repo),
   ];
   const broad: Finding[] = (config.exceptions ?? []).filter(isBroad).map((e) => ({
     rule: "standard/broad-exception",

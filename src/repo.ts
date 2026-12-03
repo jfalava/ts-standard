@@ -37,7 +37,12 @@ const loadPkg = (root: string, dir: string, config: StandardConfig): Pkg => {
   };
 };
 
-const expandWorkspaceGlobs = (root: string, patterns: readonly string[]): string[] => {
+/** Expands `dir/*` and literal workspace patterns to the directories that hold `manifest`. */
+export const expandWorkspaceGlobs = (
+  root: string,
+  patterns: readonly string[],
+  manifest = "package.json",
+): string[] => {
   const dirs: string[] = [];
   for (const pattern of patterns) {
     if (pattern.endsWith("/*")) {
@@ -47,11 +52,11 @@ const expandWorkspaceGlobs = (root: string, patterns: readonly string[]): string
         a.name.localeCompare(b.name),
       );
       for (const entry of entries) {
-        if (entry.isDirectory() && existsSync(join(root, parent, entry.name, "package.json"))) {
+        if (entry.isDirectory() && existsSync(join(root, parent, entry.name, manifest))) {
           dirs.push(`${parent}/${entry.name}`);
         }
       }
-    } else if (existsSync(join(root, pattern, "package.json"))) {
+    } else if (existsSync(join(root, pattern, manifest))) {
       dirs.push(pattern);
     }
   }
