@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 
 import { check } from "../src/check.ts";
@@ -508,6 +516,66 @@ jobs:
     );
     expect(rows(npm.errors)).toEqual([
       ["workflows/release-trigger", ".github/workflows/npm.yml", null],
+    ]);
+  });
+});
+
+// clanka's six Bun workspaces plus a Cargo workspace written in: core and cli are members, py is
+// excluded. The fixture has no ARCHITECTURE.md, so its golden shows the rules stay off without one.
+describe("architecture: a root ARCHITECTURE.md stays a current map", () => {
+  const withDoc = (doc: string, agents?: string) => (dir: string) => {
+    writeFileSync(
+      join(dir, "Cargo.toml"),
+      '[workspace]\nmembers = ["crates/*"]\nexclude = ["crates/py"]\n',
+    );
+    for (const crate of ["core", "cli", "py"]) {
+      mkdirSync(join(dir, "crates", crate), { recursive: true });
+      writeFileSync(join(dir, "crates", crate, "Cargo.toml"), "[package]\n");
+    }
+    writeFileSync(join(dir, "ARCHITECTURE.md"), doc);
+    if (agents !== undefined) {
+      writeFileSync(join(dir, "AGENTS.md"), agents);
+    }
+  };
+  const all =
+    "`admin/`, `docs/`, `iac/`, `ingest/`, `router/`, `web/`, `crates/core/`, `crates/cli/`";
+  const agents = "- `ARCHITECTURE.md` maps this repo; update it when the structure changes.\n";
+
+  test("dead paths, missing packages and no AGENTS.md line", async () => {
+    const doc = [
+      "# clanka architecture",
+      "",
+      "`admin/` and `docs` lint with `.github/workflows/ci.yml:10` and `./router/package.json#L2`.",
+      "`router/src/gone.ts:42` and `.github/workflows/gone.yml` route requests.",
+      "`crates/core/`, `crates/*`, `effect/Schema`, `application/json`, `clanka.jfa.dev/admin`, `/api/v1`, `bun run --cwd iac deploy`.",
+      "```text",
+      "`web/nope.ts`",
+      "```",
+    ].join("\n");
+    const result = await variant(join("repos", "clanka"), withDoc(doc));
+    expect(sorted(rows(result.errors))).toEqual(
+      sorted([
+        ["architecture/agents-md", "AGENTS.md", null],
+        ["architecture/paths", "ARCHITECTURE.md:4", null],
+        ["architecture/paths", "ARCHITECTURE.md:4", null],
+        ["architecture/packages", "iac", null],
+        ["architecture/packages", "ingest", null],
+        ["architecture/packages", "web", null],
+        ["architecture/packages", "crates/cli", null],
+      ]),
+    );
+    const unmentioned = await variant(join("repos", "clanka"), withDoc(all, "# Agents\n"));
+    expect(rows(unmentioned.errors)).toEqual([["architecture/agents-md", "AGENTS.md", null]]);
+  });
+
+  test("a complete map passes, and warns only past 300 lines", async () => {
+    const padded = (lines: number) => [all, ...Array<string>(lines - 1).fill("-")].join("\n");
+    const fits = await variant(join("repos", "clanka"), withDoc(padded(300), agents));
+    expect([rows(fits.errors), rows(fits.warnings)]).toEqual([[], []]);
+    const long = await variant(join("repos", "clanka"), withDoc(padded(301), agents));
+    expect([rows(long.errors), rows(long.warnings)]).toEqual([
+      [],
+      [["architecture/size", "ARCHITECTURE.md", null]],
     ]);
   });
 });
