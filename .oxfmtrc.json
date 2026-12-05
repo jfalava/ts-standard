@@ -4,5 +4,17 @@
   "experimentalSortPackageJson": {
     "sortScripts": true
   },
-  "ignorePatterns": ["node_modules/**", "test/fixtures/**", "oxlint/**", "dist/**"]
+  "ignorePatterns": [
+    "node_modules/**",
+    "test/fixtures/**",
+    "oxlint/**",
+    "dist/**",
+    "README.md",
+    "AGENTS.md",
+    "CLAUDE.md",
+    ".agents/**",
+    ".zed/**",
+    ".vscode/**",
+    ".github/dependabot.yml"
+  ]
 }
