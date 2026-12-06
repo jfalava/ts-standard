@@ -2,7 +2,11 @@
 
 [![skills.sh](https://skills.sh/b/jfalava/ts-standard)](https://skills.sh/jfalava/ts-standard)
 
-Checks a Bun repo against the TypeScript scripts and workflows standard: the `package.json` scripts of the root and every workspace, version pins, `bunfig.toml`, the tsconfig files, the GitHub workflows and, when there is one, `ARCHITECTURE.md`. It reads files and changes nothing. It also ships the anti-slop oxlint plugins the standard uses.
+TypeScript monorepos standards enforcement
+
+## About
+
+Checks a Bun monorepo against the TypeScript scripts and workflows standard: the `package.json` scripts of the root and every workspace, version pins, `bunfig.toml`, the tsconfig files, the GitHub workflows and, when there is one, `ARCHITECTURE.md`. It reads files and changes nothing. It also ships the anti-slop oxlint plugins the standard uses.
 
 It is a standalone checker, not an oxlint plugin, because oxlint lints only JavaScript and TypeScript and has no hook for `package.json`, tsconfig or workflow files.
 

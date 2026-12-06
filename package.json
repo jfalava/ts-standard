@@ -1,7 +1,7 @@
 {
   "name": "@jfalava/ts-standard",
   "version": "0.3.12",
-  "description": "Checks a Bun repo against the TypeScript scripts and workflows standard: package.json scripts, pins, tsconfig, lint setup, GitHub workflows and ARCHITECTURE.md. Also ships the anti-slop oxlint plugins the standard uses.",
+  "description": "TypeScript monorepos standards enforcement",
   "license": "MIT",
   "repository": {
     "type": "git",
