@@ -33,6 +33,16 @@ export interface StandardConfig {
     readonly jobs?: readonly string[];
     /** Extra top-level `env` keys. */
     readonly env?: readonly string[];
+    /**
+     * The only branches CI runs on: pushes to them and pull requests into them, such as
+     * ["main", "stable"]. Omit to run on every push and pull request, as the reference does.
+     */
+    readonly branches?: readonly string[];
+  };
+  /** How this repo releases. */
+  readonly release?: {
+    /** The branch a release tag's commit must be on, such as "stable". Omit to tag any commit. */
+    readonly branch?: string;
   };
   readonly exceptions?: readonly Exception[];
 }

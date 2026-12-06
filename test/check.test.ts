@@ -520,6 +520,81 @@ jobs:
   });
 });
 
+// clanka's ci.yml runs on main and stable only, and its release.yml refuses a tag whose commit is
+// not on stable; `ci.branches` and `release.branch` declare both. Each case edits lazyotp.
+describe("ci.branches and release.branch", () => {
+  const workflow = (dir: string, name: string) => join(dir, ".github", "workflows", name);
+  const configure = (dir: string, config: StandardConfig) =>
+    writeFileSync(join(dir, "standard.config.ts"), `export default ${JSON.stringify(config)};`);
+  const ruleRows = (result: Result, rule: string) =>
+    rows(result.errors).filter(([r]) => r === rule);
+  const anyBranch = 'push:\n    branches: ["**"]\n  pull_request:\n';
+
+  test("ci.yml on the declared branches only", async () => {
+    const triggers = (pr: string) => (dir: string) =>
+      replaceIn(
+        workflow(dir, "ci.yml"),
+        anyBranch,
+        `push:\n    branches: [main, stable]\n  pull_request:${pr}\n`,
+      );
+    const both = triggers("\n    branches: [main, stable]");
+    const ciRows = async (edit: (dir: string) => void) =>
+      ruleRows(await variant(join("repos", "lazyotp"), edit), "workflows/ci-reference");
+    const declared = (dir: string) => configure(dir, { ci: { branches: ["main", "stable"] } });
+
+    expect(await ciRows(both)).not.toEqual([]);
+    expect(
+      await ciRows((dir) => {
+        both(dir);
+        declared(dir);
+      }),
+    ).toEqual([]);
+    // Pull requests into any branch still run, so the triggers differ from the declared ones.
+    expect(
+      await ciRows((dir) => {
+        triggers("")(dir);
+        declared(dir);
+      }),
+    ).not.toEqual([]);
+    // The declaration also requires the triggers: the reference's are now a finding.
+    expect(await ciRows(declared)).not.toEqual([]);
+  });
+
+  test("release.yml checks the tag's commit is on the declared branch", async () => {
+    const tagCheck = 'test "${GITHUB_REF_NAME#v}" = "$(jq -r .version package.json)"';
+    const checkout =
+      "steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n      - uses: oven-sh";
+    const onBranch = (ref: string, fullHistory: boolean) => (dir: string) => {
+      configure(dir, { release: { branch: "stable" } });
+      replaceIn(
+        workflow(dir, "release.yml"),
+        tagCheck,
+        `${tagCheck}\n      - run: |\n          if ! git merge-base --is-ancestor HEAD ${ref}; then exit 1; fi`,
+      );
+      if (fullHistory) {
+        replaceIn(
+          workflow(dir, "release.yml"),
+          checkout,
+          checkout.replace(
+            "\n      - uses: oven-sh",
+            "\n        with:\n          fetch-depth: 0\n      - uses: oven-sh",
+          ),
+        );
+      }
+    };
+    const branchRows = async (edit: (dir: string) => void) =>
+      ruleRows(await variant(join("repos", "lazyotp"), edit), "workflows/release-branch");
+    const finding: Row = ["workflows/release-branch", ".github/workflows/release.yml", null];
+
+    expect(await branchRows(onBranch("origin/stable", true))).toEqual([]);
+    expect(await branchRows((dir) => configure(dir, { release: { branch: "stable" } }))).toEqual([
+      finding,
+    ]);
+    expect(await branchRows(onBranch("origin/main", true))).toEqual([finding]);
+    expect(await branchRows(onBranch("origin/stable", false))).toEqual([finding]);
+  });
+});
+
 // clanka's six Bun workspaces plus a Cargo workspace written in: core and cli are members, py is
 // excluded. The fixture has no ARCHITECTURE.md, so its golden shows the rules stay off without one.
 describe("architecture: a root ARCHITECTURE.md stays a current map", () => {
