@@ -255,6 +255,10 @@ export const workflowRules = (repo: Repo): Finding[] => {
     if (name === "ci.yml") {
       const got = stripRef(normalizeCi(wf, repo));
       const want = stripRef(structuredClone(ref));
+      const branches = repo.config.ci?.branches;
+      if (branches !== undefined) {
+        want.on = { push: { branches }, pull_request: { branches } };
+      }
       const gotCode = new Set(takeCode(got));
       const wantCode = takeCode(want);
       for (const p of wantCode.filter((x) => !gotCode.has(x))) {
@@ -313,6 +317,36 @@ const releaseRules = (repo: Repo, where: string, wf: any): Finding[] => {
       where,
       message: "no step checks the tag against the package version",
     });
+  }
+  const branch = repo.config.release?.branch;
+  if (branch !== undefined) {
+    // `git merge-base --is-ancestor <commit> origin/<branch>`, the commit usually HEAD.
+    const checks = lines.filter(({ line }) => {
+      const w = line.replaceAll(/["']/g, "").split(/[\s;]+/);
+      const i = w.indexOf("merge-base");
+      return w[i - 1] === "git" && w[i + 1] === "--is-ancestor" && w[i + 3] === `origin/${branch}`;
+    });
+    // A checkout of a tag fetches only the tag; `fetch-depth: 0` also fetches every branch.
+    const fullHistory = (job: string) =>
+      (wf.jobs[job].steps ?? []).some(
+        (s: any) =>
+          typeof s.uses === "string" &&
+          s.uses.startsWith("actions/checkout") &&
+          String(s.with?.["fetch-depth"]) === "0",
+      );
+    if (checks.length === 0) {
+      out.push({
+        rule: "workflows/release-branch",
+        where,
+        message: `no step checks that the tag's commit is on \`${branch}\` (\`git merge-base --is-ancestor HEAD origin/${branch}\`)`,
+      });
+    } else if (!checks.some(({ job }) => fullHistory(job))) {
+      out.push({
+        rule: "workflows/release-branch",
+        where,
+        message: `job \`${checks[0]!.job}\` checks the tag against \`origin/${branch}\` but does not check out with \`fetch-depth: 0\`, so the branch is missing`,
+      });
+    }
   }
   const builds = runs.filter((r) => r.run?.script.startsWith("build:"));
   if (builds.length === 0) {

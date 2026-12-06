@@ -15,7 +15,10 @@ export default defineStandard({
     filters: ["rust"], // filters beside `code` in the `changes` step
     jobs: ["advisories", "rust"], // jobs beside `changes` and `check`
     env: ["CARGO_TERM_COLOR"], // top-level env keys
+    branches: ["main", "stable"], // optional: CI runs only on pushes to and pull requests into these
   },
+  // Optional: a release tag's commit must be on this branch.
+  release: { branch: "stable" },
   exceptions: [
     {
       rule: "scripts/check-runs-own-checks",
@@ -26,6 +29,8 @@ export default defineStandard({
   ],
 });
 ```
+
+`ci.branches` and `release.branch` are for repos that promote `main` to a release branch, such as `stable`, through a merged pull request and tag only what that branch holds. With `ci.branches`, `ci.yml` triggers on `push: branches: [...]` and `pull_request: branches: [...]` naming exactly those branches, in that order, instead of the reference's every push and pull request; the rest of `ci.yml` is still compared with the reference. A push to any other branch then runs CI only through its pull request. With `release.branch`, every tag-triggered workflow fails a tag whose commit is not on that branch (`workflows/release-branch`). Both are opt-in: a repo without a release branch, such as one that tags `main`, omits them.
 
 Toolchains set what `typecheck` must be: `effect-tsgo tsrs --noEmit` for `oxc` and `vite-plus`, `astro check` for `astro`, and `tsc --noEmit` for `pulumi`. `astro` and `pulumi` packages may also depend on `typescript`, and are not held to the tsconfig base rules.
 
