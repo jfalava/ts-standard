@@ -5,13 +5,14 @@
     "packages": [
       "api",
       "cli",
-      "iac"
+      "iac",
+      "web"
     ],
     "catalogs": {
       "build": {
         "@cloudflare/oxlint-config": "0.2.0",
         "@effect/tsgo": "0.76.0",
-        "@jfalava/ts-standard": "0.3.12",
+        "@jfalava/ts-standard": "0.3.13",
         "@oxlint/plugins": "1.96.0",
         "bun-types": "1.4.5",
         "oxfmt": "0.81.0",
@@ -21,7 +22,8 @@
       },
       "types": {
         "@cloudflare/workers-types": "5.20261128.1",
-        "@types/node": "26.6.11"
+        "@types/node": "26.6.11",
+        "@types/react": "19.3.3"
       },
       "effect": {
         "@effect/platform-bun": "4.1.6",
@@ -29,6 +31,9 @@
       },
       "iac": {
         "alchemy": "2.0.0-beta.87"
+      },
+      "react": {
+        "react": "19.3.1"
       }
     }
   },

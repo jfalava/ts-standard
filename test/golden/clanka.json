@@ -1,5 +1,12 @@
 {
-  "errors": [],
+  "errors": [
+    ["lint/react", "admin:react", null],
+    ["lint/react", "docs:react", null],
+    ["lint/react", "iac:react", null],
+    ["lint/react", "ingest:react", null],
+    ["lint/react", "router:react", null],
+    ["lint/react", "web:react", null]
+  ],
   "warnings": [],
   "excepted": 3
 }

@@ -16,4 +16,6 @@ Each `standard.config.ts` is the repo's own, importing `defineStandard` from `sr
 
 `drift-package` and `warn-only` are `lazyotp` with `@jfalava/ts-standard` added to `bunfig.toml` and one change per rule, and `warn-only` and `drift-workspace` lint as lazyotp does after it loads `@jfalava/ts-standard/oxlint`; `drift-package` also drops the preset from `devDependencies`, adds `extends` to `oxlint.config.ts` and still vendors `tools/oxlint/anti-slop` instead of loading `@jfalava/ts-standard/oxlint`. `drift-workspace` is a two-package workspace written to break the workspace rules. `test/check.test.ts` lists the findings each must produce.
 
-`oxlint/` is a file with one finding for each published anti-slop rule, linted by `test/oxlint.test.ts` through the built plugins.
+`oxlint/` is a file with one finding for each published anti-slop rule, linted by `test/oxlint.test.ts` through the built plugins. `oxlint/jsx/` is a Solid component and an Effect `Tag.use` call; the same test lints them with the `base` of `examples/workspace/oxlint.config.ts`, which reports only `jsx-a11y`, and with `base` plus its `react` export, which adds the React rules.
+
+The repo copies predate `lint/react`, so their goldens list it for every linted package, since each loads oxlint's `react` plugin and none depends on `react` except `manifold/admin`. Tests that need lazyotp or clanka clean drop the plugin first (`dropReact` in `test/check.test.ts`). `drift-package`, `drift-workspace` and `warn-only` drop it in their own configs.

@@ -50,6 +50,17 @@ const replaceIn = (path: string, from: string, to: string): void => {
   writeFileSync(path, text.replace(from, to));
 };
 
+/**
+ * The repo copies predate `lint/react` and load oxlint's `react` plugin without depending on
+ * `react`. A test that needs one to pass clean drops the plugin first, as the repo does on upgrade.
+ */
+const dropReact = (dir: string): void =>
+  replaceIn(
+    join(dir, "oxlint.config.ts"),
+    "...(preset.plugins ?? []),",
+    '...(preset.plugins ?? []).filter((plugin) => plugin !== "react"),',
+  );
+
 type Row = [rule: string, where: string, script: string | null];
 const rows = (findings: Result["errors"]): Row[] =>
   findings.map((f) => [f.rule, f.where, f.script ?? null]);
@@ -75,27 +86,33 @@ describe("golden: the six repos", () => {
   }
 });
 
+/** Copies an example with the GitHub files beside it, as a repo has them, edits it and checks it. */
+const example = (name: "package" | "workspace", edit: (dir: string) => void = () => {}): Result => {
+  const examples = join(root, "examples");
+  const dir = mkdtempSync(join(fixtures, ".variant-"));
+  try {
+    cpSync(join(examples, name), dir, { recursive: true });
+    cpSync(join(root, "reference/ci.yml"), join(dir, ".github/workflows/ci.yml"));
+    cpSync(join(examples, "github/dependabot.yml"), join(dir, ".github/dependabot.yml"));
+    if (name === "workspace") {
+      cpSync(join(examples, "github/release.yml"), join(dir, ".github/workflows/release.yml"));
+    }
+    edit(dir);
+    return check(dir, {});
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+};
+
 // The package ships examples/ for repos to copy, so each must pass with the GitHub files beside it.
 describe("examples pass with no findings", () => {
-  const examples = join(root, "examples");
-  for (const name of ["package", "workspace"]) {
+  for (const name of ["package", "workspace"] as const) {
     test(name, () => {
-      const dir = mkdtempSync(join(fixtures, ".variant-"));
-      try {
-        cpSync(join(examples, name), dir, { recursive: true });
-        cpSync(join(root, "reference/ci.yml"), join(dir, ".github/workflows/ci.yml"));
-        cpSync(join(examples, "github/dependabot.yml"), join(dir, ".github/dependabot.yml"));
-        if (name === "workspace") {
-          cpSync(join(examples, "github/release.yml"), join(dir, ".github/workflows/release.yml"));
-        }
-        const result = check(dir, {});
-        expect({ errors: rows(result.errors), warnings: rows(result.warnings) }).toEqual({
-          errors: [],
-          warnings: [],
-        });
-      } finally {
-        rmSync(dir, { recursive: true });
-      }
+      const result = example(name);
+      expect({ errors: rows(result.errors), warnings: rows(result.warnings) }).toEqual({
+        errors: [],
+        warnings: [],
+      });
     });
   }
 });
@@ -362,6 +379,7 @@ describe("lint/anti-slop reads each linted package's resolved oxlint config", ()
 
   test("an exception names the plugin or rule it excuses", async () => {
     const broad = await variant(join("repos", "lazyotp"), (dir) => {
+      dropReact(dir);
       replaceIn(
         join(dir, "oxlint.config.ts"),
         '"anti-slop/require-safety-comment-for-type-assertion": "error",',
@@ -382,6 +400,7 @@ describe("lint/anti-slop reads each linted package's resolved oxlint config", ()
     ]);
     // A plugin-level exception covers only the plugin finding, not the rules under it.
     const plugin = await variant(join("repos", "lazyotp"), (dir) => {
+      dropReact(dir);
       replaceIn(
         join(dir, "oxlint.config.ts"),
         '"anti-slop/require-safety-comment-for-type-assertion": "error",',
@@ -396,6 +415,62 @@ describe("lint/anti-slop reads each linted package's resolved oxlint config", ()
       ["lint/anti-slop", ".:anti-slop/require-safety-comment-for-type-assertion", null],
       ["standard/stale-exception", ".:anti-slop", null],
     ]);
+  });
+});
+
+// examples/workspace passes clean, and `web` is its one React package, so each edit has one cause.
+describe("lint/react: oxlint's react plugin exactly where the package depends on react", () => {
+  const reactFindings = (result: Result) =>
+    result.errors.filter((f) => f.rule === "lint/react").map((f) => [f.where, f.message]);
+  const missing =
+    "depends on `react` but does not enable oxlint's `react` plugin; add `react.plugin` and `react.rules` from the root config, as examples/workspace/web does";
+  const extra =
+    "enables oxlint's `react` plugin without depending on `react`; its rules assume React and report Solid's `class`, Effect's `Tag.use(...)` and other non-React code";
+
+  test("a React package without the plugin", () => {
+    const result = example("workspace", (dir) =>
+      replaceIn(
+        join(dir, "web", "oxlint.config.ts"),
+        "plugins: [...(base.plugins ?? []), react.plugin],",
+        "",
+      ),
+    );
+    expect(reactFindings(result)).toEqual([["web:react", missing]]);
+  });
+
+  test("the plugin in a package that does not depend on react", () => {
+    const result = example("workspace", (dir) =>
+      replaceIn(
+        join(dir, "iac", "oxlint.config.ts"),
+        "defineConfig({ ...base })",
+        'defineConfig({ ...base, plugins: [...(base.plugins ?? []), "react"] })',
+      ),
+    );
+    expect(reactFindings(result)).toEqual([["iac:react", extra]]);
+  });
+
+  test("react as a peer dependency, with the plugin enabled by an override", () => {
+    const result = example("workspace", (dir) => {
+      const pkg = join(dir, "web", "package.json");
+      replaceIn(pkg, '"dependencies"', '"peerDependencies"');
+      replaceIn(
+        join(dir, "web", "oxlint.config.ts"),
+        "plugins: [...(base.plugins ?? []), react.plugin],",
+        'overrides: [{ files: ["src/**"], plugins: [...(base.plugins ?? []), react.plugin] }],',
+      );
+    });
+    expect(reactFindings(result)).toEqual([]);
+  });
+
+  test("@types/react and react-dom are not react", () => {
+    const result = example("workspace", (dir) =>
+      replaceIn(
+        join(dir, "web", "package.json"),
+        '"react": "catalog:react"',
+        '"react-dom": "catalog:react"',
+      ),
+    );
+    expect(reactFindings(result)).toEqual([["web:react", extra]]);
   });
 });
 
@@ -426,6 +501,7 @@ describe("lint/pending: a rule the repo sets to warn carries its count", () => {
 
   test("an exception names the package and rule", async () => {
     const edit = (where: string) => (dir: string) => {
+      dropReact(dir);
       replaceIn(join(dir, "oxlint.config.ts"), tests, '"max-statements": "warn",');
       writeFileSync(
         join(dir, "standard.config.ts"),
@@ -451,8 +527,10 @@ describe("workflows/release-trigger: a release workflow runs on `v*` tags only",
     rows(result.errors).filter(([rule]) => rule === "workflows/release-trigger");
 
   test("release.yml on a branch push, and its exception", async () => {
-    const branch = (dir: string) =>
+    const branch = (dir: string) => {
+      dropReact(dir);
       replaceIn(release(dir), tagsOnly, "push:\n    branches: [main]");
+    };
     expect(rows((await variant(join("repos", "lazyotp"), branch)).errors)).toEqual([
       ["workflows/release-trigger", ".github/workflows/release.yml", null],
     ]);
@@ -483,6 +561,7 @@ describe("workflows/release-trigger: a release workflow runs on `v*` tags only",
 
   test("a workflow of another name that publishes", async () => {
     const ghRelease = await variant(join("repos", "lazyotp"), (dir) => {
+      dropReact(dir);
       const text = readFileSync(release(dir), "utf8").replace(
         tagsOnly,
         "push:\n    branches: [main]",
@@ -493,7 +572,8 @@ describe("workflows/release-trigger: a release workflow runs on `v*` tags only",
     expect(rows(ghRelease.errors)).toEqual([
       ["workflows/release-trigger", ".github/workflows/ship.yml", null],
     ]);
-    const npm = await variant(join("repos", "lazyotp"), (dir) =>
+    const npm = await variant(join("repos", "lazyotp"), (dir) => {
+      dropReact(dir);
       writeFileSync(
         join(dir, ".github", "workflows", "npm.yml"),
         `on:
@@ -512,8 +592,8 @@ jobs:
             npm publish "./$tarball" --access public
           done
 `,
-      ),
-    );
+      );
+    });
     expect(rows(npm.errors)).toEqual([
       ["workflows/release-trigger", ".github/workflows/npm.yml", null],
     ]);
@@ -599,6 +679,7 @@ describe("ci.branches and release.branch", () => {
 // excluded. The fixture has no ARCHITECTURE.md, so its golden shows the rules stay off without one.
 describe("architecture: a root ARCHITECTURE.md stays a current map", () => {
   const withDoc = (doc: string, agents?: string) => (dir: string) => {
+    dropReact(dir);
     writeFileSync(
       join(dir, "Cargo.toml"),
       '[workspace]\nmembers = ["crates/*"]\nexclude = ["crates/py"]\n',

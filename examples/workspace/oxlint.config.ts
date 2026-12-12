@@ -33,6 +33,19 @@ export const antiSlopEffect = {
   } satisfies DummyRuleMap,
 };
 
+// @cloudflare/oxlint-config turns on oxlint's `react` plugin, hooks included, for every package.
+// Its rules assume React (`className` and `htmlFor`, any `use(...)` call is a hook, the React
+// Compiler's render rules) and report Solid and Effect code. Packages whose package.json lists
+// `react` add it back, and no others do. Without the plugin, oxlint ignores the preset's `react/*`
+// entries in `rules`.
+export const react = {
+  plugin: "react",
+  rules: {
+    // Off in `base`: oxlint's version reads only React's `htmlFor`.
+    "jsx-a11y/label-has-associated-control": "error",
+  } satisfies DummyRuleMap,
+} as const;
+
 const plugins: NonNullable<OxlintConfig["plugins"]> = [
   ...(preset.plugins ?? []),
   ...(recommended.plugins ?? []),
@@ -49,6 +62,8 @@ const policyRules: DummyRuleMap = {
   "import/no-namespace": "off",
   "@nkzw/no-instanceof": "off",
   "unicorn/consistent-function-scoping": "off",
+  // It reads only React's `htmlFor` and reports Solid's `<label for>`; `react` turns it on.
+  "jsx-a11y/label-has-associated-control": "off",
 };
 
 // Rules that fail when first turned on go here as `"<rule>": "off", // <findings>` until each
@@ -58,7 +73,9 @@ const pendingRules: DummyRuleMap = {};
 // The shared base for package configs. Packages spread it; `extends` would drop env and overrides.
 export const base = defineConfig({
   ...preset,
-  plugins: plugins.filter((plugin, index) => plugins.indexOf(plugin) === index),
+  plugins: plugins.filter(
+    (plugin, index) => plugin !== react.plugin && plugins.indexOf(plugin) === index,
+  ),
   jsPlugins: [...(preset.jsPlugins ?? []), { name: "anti-slop", specifier: antiSlop }],
   // The preset turns oxlint's correctness category off.
   categories: { correctness: "error" },

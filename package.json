@@ -1,6 +1,6 @@
 {
   "name": "@jfalava/ts-standard",
-  "version": "0.3.12",
+  "version": "0.3.13",
   "description": "TypeScript monorepos standards enforcement",
   "license": "MIT",
   "repository": {
