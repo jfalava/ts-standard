@@ -42,7 +42,8 @@ const EFFECT: Plugin = {
 };
 
 const DEP_FIELDS = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
-const usesEffect = (pkg: Pkg): boolean => DEP_FIELDS.some((f) => pkg.json[f]?.effect !== undefined);
+const dependsOn = (pkg: Pkg, name: string): boolean =>
+  DEP_FIELDS.some((f) => pkg.json[f]?.[name] !== undefined);
 
 /**
  * The oxlint config a package's scripts lint with: the `-c`/`--config` one scripts pass, or else
@@ -74,9 +75,14 @@ type JsPlugin = string | { readonly name: string; readonly specifier: string };
 type Level = "allow" | "off" | "warn" | "error" | "deny" | number;
 type Rules = Readonly<Partial<Record<string, Level | readonly [Level, ...unknown[]]>>>;
 interface Resolved {
+  readonly plugins?: readonly string[];
   readonly jsPlugins?: readonly JsPlugin[];
   readonly rules?: Rules;
-  readonly overrides?: readonly { readonly files?: readonly string[]; readonly rules?: Rules }[];
+  readonly overrides?: readonly {
+    readonly files?: readonly string[];
+    readonly plugins?: readonly string[];
+    readonly rules?: Rules;
+  }[];
 }
 
 const specifierOf = (p: JsPlugin): string =>
@@ -149,9 +155,10 @@ const warnedIn = (texts: readonly string[], rule: string): boolean => {
 };
 
 /**
- * Loads each linted package's oxlint config, as oxlint would, and reads its `jsPlugins`, `rules`
- * and `overrides`: the anti-slop plugin everywhere, the Effect plugin exactly where the package
- * depends on `effect`, and every rule of a loaded plugin on or pending, overrides included.
+ * Loads each linted package's oxlint config, as oxlint would, and reads its `plugins`, `jsPlugins`,
+ * `rules` and `overrides`: the anti-slop plugin everywhere, the Effect plugin exactly where the
+ * package depends on `effect`, every rule of a loaded plugin on or pending, overrides included,
+ * and oxlint's `react` plugin exactly where the package depends on `react`.
  */
 const pluginRules = (repo: Repo): Finding[] => {
   const out: Finding[] = [];
@@ -199,7 +206,28 @@ const pluginRules = (repo: Repo): Finding[] => {
         }
       }
     }
-    const effect = usesEffect(pkg);
+    // The preset turns oxlint's `react` plugin on, hooks rules included. Its rules assume React,
+    // so it belongs exactly where the package depends on `react`; an override can enable it too.
+    const react = dependsOn(pkg, "react");
+    const reactOn = [config.plugins, ...(config.overrides ?? []).map((o) => o.plugins)].some(
+      (plugins) => plugins?.includes("react") === true,
+    );
+    if (react && !reactOn) {
+      out.push({
+        rule: "lint/react",
+        where: `${pkg.dir}:react`,
+        message:
+          "depends on `react` but does not enable oxlint's `react` plugin; add `react.plugin` and `react.rules` from the root config, as examples/workspace/web does",
+      });
+    } else if (!react && reactOn) {
+      out.push({
+        rule: "lint/react",
+        where: `${pkg.dir}:react`,
+        message:
+          "enables oxlint's `react` plugin without depending on `react`; its rules assume React and report Solid's `class`, Effect's `Tag.use(...)` and other non-React code",
+      });
+    }
+    const effect = dependsOn(pkg, "effect");
     for (const plugin of [GENERIC, EFFECT]) {
       const at = `${pkg.dir}:${plugin.name}`;
       const entry = loads(config, plugin);

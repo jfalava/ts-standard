@@ -144,7 +144,9 @@ const testStrictRules = [
 export default defineConfig({
   ...preset,
   extends: [recommended],
-  plugins: plugins.filter((plugin, index) => plugins.indexOf(plugin) === index),
+  plugins: plugins.filter(
+    (plugin, index) => plugin !== "react" && plugins.indexOf(plugin) === index,
+  ),
   jsPlugins: [...(preset.jsPlugins ?? []), { name: "anti-slop", specifier: `${antiSlop}index.ts` }],
   // The preset turns oxlint's correctness category off.
   categories: { correctness: "error" },

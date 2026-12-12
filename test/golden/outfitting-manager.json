@@ -1,9 +1,15 @@
 {
   "errors": [
+    ["lint/react", "api:react", null],
     ["lint/anti-slop", "api:anti-slop-effect/prefer-effect-match", null],
+    ["lint/react", "cli:react", null],
     ["lint/anti-slop", "cli:anti-slop-effect/prefer-effect-match", null],
+    ["lint/react", "contract:react", null],
     ["lint/anti-slop", "contract:anti-slop-effect/prefer-effect-match", null],
-    ["lint/anti-slop", "iac:anti-slop-effect/prefer-effect-match", null]
+    ["lint/react", "docs:react", null],
+    ["lint/react", "iac:react", null],
+    ["lint/anti-slop", "iac:anti-slop-effect/prefer-effect-match", null],
+    ["lint/react", "router:react", null]
   ],
   "warnings": [],
   "excepted": 0

@@ -10,6 +10,8 @@ const { options: presetOptions, ...preset } = cloudflare;
 // @jfalava/ts-standard/oxlint, built from oxlint/, so it lints with that source.
 const antiSlop = new URL("./oxlint/", import.meta.url).pathname;
 
+// The preset turns on oxlint's `react` plugin, whose rules assume React. This package does not
+// list `react`, so it drops the plugin.
 const plugins: NonNullable<OxlintConfig["plugins"]> = [
   ...(preset.plugins ?? []),
   ...(recommended.plugins ?? []),
@@ -52,7 +54,9 @@ const pendingRules: DummyRuleMap = {
 // anti-slop remainder. `bun run lint` also passes `--type-aware --type-check`.
 export default defineConfig({
   ...preset,
-  plugins: plugins.filter((plugin, index) => plugins.indexOf(plugin) === index),
+  plugins: plugins.filter(
+    (plugin, index) => plugin !== "react" && plugins.indexOf(plugin) === index,
+  ),
   jsPlugins: [...(preset.jsPlugins ?? []), { name: "anti-slop", specifier: `${antiSlop}index.ts` }],
   categories: { correctness: "error" },
   env: { ...preset.env, builtin: true },
