@@ -1,5 +1,4 @@
 import cloudflare from "@cloudflare/oxlint-config";
-import { recommended } from "@effect/tsgo/oxlint-presets";
 import { defineConfig } from "oxlint";
 import type { DummyRuleMap, OxlintConfig } from "oxlint";
 
@@ -14,7 +13,6 @@ const antiSlop = new URL("./oxlint/", import.meta.url).pathname;
 // list `react`, so it drops the plugin.
 const plugins: NonNullable<OxlintConfig["plugins"]> = [
   ...(preset.plugins ?? []),
-  ...(recommended.plugins ?? []),
   "typescript",
   "unicorn",
   "oxc",
@@ -50,8 +48,7 @@ const pendingRules: DummyRuleMap = {
   "unicorn/consistent-function-scoping": "off", // 1
 };
 
-// Type-aware linting over @cloudflare/oxlint-config, the @effect/tsgo recommended preset and the
-// anti-slop remainder. `bun run lint` also passes `--type-aware --type-check`.
+// Type-aware linting over @cloudflare/oxlint-config and the anti-slop remainder. `bun run lint` also passes `--type-aware --type-check`.
 export default defineConfig({
   ...preset,
   plugins: plugins.filter(
@@ -60,9 +57,9 @@ export default defineConfig({
   jsPlugins: [...(preset.jsPlugins ?? []), { name: "anti-slop", specifier: `${antiSlop}index.ts` }],
   categories: { correctness: "error" },
   env: { ...preset.env, builtin: true },
-  // Fixtures are copies of other repos' files, read as data; oxlint/ is upstream code, kept as
-  // upstream wrote it, and dist/ is its build. The fixtures also carry their repos' oxlint
-  // configs, so `bun run lint` passes `--disable-nested-config`.
+  // Fixtures are copies of other repos' files, read as data; oxlint/ is upstream code, kept in
+  // upstream's style (see oxlint/UPSTREAM.md), and dist/ is its build. The fixtures also carry
+  // their repos' oxlint configs, so `bun run lint` passes `--disable-nested-config`.
   ignorePatterns: [...preset.ignorePatterns, "test/fixtures/**", "oxlint/**", "dist/**"],
   overrides: [
     ...(preset.overrides ?? []),
@@ -74,7 +71,6 @@ export default defineConfig({
   ],
   rules: {
     ...preset.rules,
-    ...recommended.rules,
     "typescript/no-floating-promises": "error",
     "import/no-duplicates": "error",
     ...antiSlopRules,

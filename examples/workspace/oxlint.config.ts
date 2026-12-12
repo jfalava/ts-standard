@@ -1,36 +1,20 @@
 import { fileURLToPath } from "node:url";
 
 import cloudflare from "@cloudflare/oxlint-config";
-import { recommended } from "@effect/tsgo/oxlint-presets";
 import { defineConfig } from "oxlint";
 import type { DummyRuleMap, OxlintConfig } from "oxlint";
 
 // @cloudflare/oxlint-config without its root-only options, which only the default export adds.
 const { options: presetOptions, ...preset } = cloudflare;
 
-// The anti-slop rules the preset does not carry. Absolute paths resolve the same from every
-// package config that spreads `base`.
+// The anti-slop rules the preset does not carry. An absolute path resolves the same from every
+// package config that spreads `base`. Effect code needs no oxlint preset: the tsconfig's
+// `@effect/language-service` entry makes `--type-check` report @effect/tsgo's diagnostics.
 const antiSlop = fileURLToPath(import.meta.resolve("@jfalava/ts-standard/oxlint"));
 
 const antiSlopRules: DummyRuleMap = {
   "anti-slop/no-module-mocking": "error",
   "anti-slop/require-safety-comment-for-type-assertion": "error",
-};
-
-// Packages whose package.json lists `effect` add this plugin and its rules, and no others do:
-// its rules match code shape and would report code that is not Effect.
-export const antiSlopEffect = {
-  jsPlugin: {
-    name: "anti-slop-effect",
-    specifier: fileURLToPath(import.meta.resolve("@jfalava/ts-standard/oxlint/effect")),
-  },
-  rules: {
-    "anti-slop-effect/no-manual-effect-error-tag": "error",
-    "anti-slop-effect/no-manual-tag-comparison": "error",
-    "anti-slop-effect/no-manual-tagged-construction": "error",
-    "anti-slop-effect/no-service-constructor-imports": "error",
-    "anti-slop-effect/prefer-effect-match": "error",
-  } satisfies DummyRuleMap,
 };
 
 // @cloudflare/oxlint-config turns on oxlint's `react` plugin, hooks included, for every package.
@@ -48,7 +32,6 @@ export const react = {
 
 const plugins: NonNullable<OxlintConfig["plugins"]> = [
   ...(preset.plugins ?? []),
-  ...(recommended.plugins ?? []),
   "typescript",
   "unicorn",
   "oxc",
@@ -81,7 +64,6 @@ export const base = defineConfig({
   categories: { correctness: "error" },
   rules: {
     ...preset.rules,
-    ...recommended.rules,
     ...antiSlopRules,
     ...policyRules,
     ...pendingRules,

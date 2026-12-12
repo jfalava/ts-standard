@@ -8,14 +8,6 @@ const { options: presetOptions, ...preset } = cloudflare;
 // The anti-slop rules the preset does not carry, published by @jfalava/ts-standard. Absolute
 // paths, as the preset uses, resolve the same from every workspace config.
 const antiSlop = new URL(import.meta.resolve("@jfalava/ts-standard/oxlint")).pathname;
-const antiSlopEffect = new URL(import.meta.resolve("@jfalava/ts-standard/oxlint/effect")).pathname;
-
-// Effect plugin is opt-in: only packages with a direct `effect` dependency add it, with
-// antiSlopEffectRules (skill: install-anti-slop).
-export const antiSlopEffectJsPlugin = {
-  name: "anti-slop-effect",
-  specifier: antiSlopEffect,
-};
 
 // Agent-tool directories can appear anywhere; never lint them as source.
 // Patterns resolve relative to each consuming config's directory.
@@ -42,18 +34,9 @@ export const antiSlopRules: Record<string, DummyRule> = {
   "anti-slop/require-safety-comment-for-type-assertion": "error",
 };
 
-export const antiSlopEffectRules: Record<string, DummyRule> = {
-  "anti-slop-effect/no-manual-effect-error-tag": "error",
-  "anti-slop-effect/no-manual-tag-comparison": "error",
-  "anti-slop-effect/no-manual-tagged-construction": "error",
-  "anti-slop-effect/prefer-effect-match": "error",
-  "anti-slop-effect/no-service-constructor-imports": "error",
-};
-
 /** Generic + Effect anti-slop rules for packages that depend on `effect`. */
 export const antiSlopRulesWithEffect: Record<string, DummyRule> = {
   ...antiSlopRules,
-  ...antiSlopEffectRules,
 };
 
 const builtinRules: DummyRuleMap = {
@@ -223,8 +206,7 @@ const plugins: NonNullable<OxlintConfig["plugins"]> = [
 
 // Strict application base: @cloudflare/oxlint-config, the @effect/tsgo recommended preset, the
 // anti-slop plugins and this repo's rules, which win where they overlap. Workspace
-// configs spread this and add their own ignorePatterns, and antiSlopEffectJsPlugin where they
-// use Effect.
+// configs spread this and add their own ignorePatterns.
 //
 // Oxlint accepts `options` only in the root config, so `base` carries no `options`: every
 // workspace `lint` script passes `--type-aware --type-check` on the command line instead. The

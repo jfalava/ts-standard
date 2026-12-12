@@ -1,7 +1,5 @@
 import {
   agentIgnores,
-  antiSlopEffectJsPlugin,
-  antiSlopEffectRules,
   base,
 } from "../oxlint.config.ts";
 
@@ -9,10 +7,8 @@ import {
 // env/globals/overrides from the parent config.
 export default {
   ...base,
-  jsPlugins: [...(base.jsPlugins ?? []), antiSlopEffectJsPlugin],
   ignorePatterns: [...agentIgnores, "*.d.ts", "**/*.d.ts", "catalog-assets/**", "dist/**"],
   rules: {
     ...base.rules,
-    ...antiSlopEffectRules,
   },
 };

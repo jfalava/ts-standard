@@ -26,20 +26,8 @@ const GENERIC: Plugin = {
   rules: ["no-module-mocking", "require-safety-comment-for-type-assertion"],
 };
 
-// Its rules match code shape, such as any `x._tag === "A"`, not imports from `effect`: a package
-// without Effect that loads it gets false positives, and one with Effect that does not loses them.
-const EFFECT: Plugin = {
-  name: "anti-slop-effect",
-  specifier: `${ANTI_SLOP}/effect`,
-  file: "dist/oxlint/effect/index.js",
-  rules: [
-    "no-manual-effect-error-tag",
-    "no-manual-tag-comparison",
-    "no-manual-tagged-construction",
-    "no-service-constructor-imports",
-    "prefer-effect-match",
-  ],
-};
+/** The anti-slop Effect plugin this package published until @effect/tsgo's rules replaced it. */
+const REMOVED_EFFECT = `${ANTI_SLOP}/effect`;
 
 const DEP_FIELDS = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
 const dependsOn = (pkg: Pkg, name: string): boolean =>
@@ -156,9 +144,8 @@ const warnedIn = (texts: readonly string[], rule: string): boolean => {
 
 /**
  * Loads each linted package's oxlint config, as oxlint would, and reads its `plugins`, `jsPlugins`,
- * `rules` and `overrides`: the anti-slop plugin everywhere, the Effect plugin exactly where the
- * package depends on `effect`, every rule of a loaded plugin on or pending, overrides included,
- * and oxlint's `react` plugin exactly where the package depends on `react`.
+ * `rules` and `overrides`: the anti-slop plugin everywhere, every rule of it on or pending,
+ * overrides included, and oxlint's `react` plugin exactly where the package depends on `react`.
  */
 const pluginRules = (repo: Repo): Finding[] => {
   const out: Finding[] = [];
@@ -171,16 +158,25 @@ const pluginRules = (repo: Repo): Finding[] => {
     if (path === undefined) {
       continue;
     }
+    const texts = [...sourcesOf(path).values()];
     let config: Resolved;
     try {
       // oxlint imports the config the same way; it runs the repo's own code.
       const mod = import.meta.require(path);
       config = mod.default ?? mod;
     } catch (error) {
-      f(pkg.dir, `could not load \`${relative(repo.root, path)}\`: ${String(error)}`);
+      // Bun's own error names the package, not the export it lost.
+      if (texts.some((text) => text.includes(REMOVED_EFFECT))) {
+        out.push({
+          rule: "lint/effect",
+          where: `${pkg.dir}:anti-slop-effect`,
+          message: `loads \`${REMOVED_EFFECT}\`, which ts-standard no longer ships; remove the \`anti-slop-effect\` plugin, its rules, and the \`oxlint-disable\` comments and \`standard.config.ts\` exceptions that name them. @effect/tsgo's diagnostics lint Effect code`,
+        });
+      } else {
+        f(pkg.dir, `could not load \`${relative(repo.root, path)}\`: ${String(error)}`);
+      }
       continue;
     }
-    const texts = [...sourcesOf(path).values()];
     // A rule the repo sets to `warn` is pending work that passes the gate: it carries its count.
     // Warnings a preset sets, such as @effect/tsgo's diagnostics, are the preset's policy.
     const scopes = [
@@ -227,49 +223,35 @@ const pluginRules = (repo: Repo): Finding[] => {
           "enables oxlint's `react` plugin without depending on `react`; its rules assume React and report Solid's `class`, Effect's `Tag.use(...)` and other non-React code",
       });
     }
-    const effect = dependsOn(pkg, "effect");
-    for (const plugin of [GENERIC, EFFECT]) {
-      const at = `${pkg.dir}:${plugin.name}`;
-      const entry = loads(config, plugin);
-      if (entry === undefined) {
-        if (plugin === GENERIC) {
-          f(at, `does not load \`${GENERIC.specifier}\``);
-        } else if (effect) {
-          f(at, `depends on \`effect\` but does not load \`${EFFECT.specifier}\``);
-        }
-        continue;
-      }
-      if (plugin === EFFECT && !effect) {
+    const at = `${pkg.dir}:${GENERIC.name}`;
+    const entry = loads(config, GENERIC);
+    if (entry === undefined) {
+      f(at, `does not load \`${GENERIC.specifier}\``);
+      continue;
+    }
+    if (typeof entry !== "string" && entry.name !== GENERIC.name) {
+      f(at, `loads \`${GENERIC.specifier}\` as "${entry.name}"; name it "${GENERIC.name}"`);
+      continue;
+    }
+    for (const name of GENERIC.rules) {
+      const rule = `${GENERIC.name}/${name}`;
+      const value = config.rules?.[rule];
+      if (value === undefined) {
+        f(`${pkg.dir}:${rule}`, "is not configured, so it never runs; turn it on");
+      } else if (isQuiet(value) && !pendingIn(texts, rule)) {
         f(
-          at,
-          `loads \`${EFFECT.specifier}\` without depending on \`effect\`; its rules match code shape and report code that is not Effect`,
+          `${pkg.dir}:${rule}`,
+          `is \`${String(levelOf(value))}\` with no pending count; turn it on, or list it as \`"${rule}": "off", // <findings>\``,
         );
-        continue;
       }
-      if (typeof entry !== "string" && entry.name !== plugin.name) {
-        f(at, `loads \`${plugin.specifier}\` as "${entry.name}"; name it "${plugin.name}"`);
-        continue;
-      }
-      for (const name of plugin.rules) {
-        const rule = `${plugin.name}/${name}`;
-        const value = config.rules?.[rule];
-        if (value === undefined) {
-          f(`${pkg.dir}:${rule}`, "is not configured, so it never runs; turn it on");
-        } else if (isQuiet(value) && !pendingIn(texts, rule)) {
+      // An override that quiets a kept rule for some files is the same as quieting it.
+      for (const [i, override] of (config.overrides ?? []).entries()) {
+        const local = override.rules?.[rule];
+        if (local !== undefined && isQuiet(local) && !pendingIn(texts, rule)) {
           f(
             `${pkg.dir}:${rule}`,
-            `is \`${String(levelOf(value))}\` with no pending count; turn it on, or list it as \`"${rule}": "off", // <findings>\``,
+            `is \`${String(levelOf(local))}\` in \`overrides[${i}]\` (${(override.files ?? []).join(", ")}) with no pending count; turn it on there, or list it as \`"${rule}": "off", // <findings>\``,
           );
-        }
-        // An override that quiets a kept rule for some files is the same as quieting it.
-        for (const [i, override] of (config.overrides ?? []).entries()) {
-          const local = override.rules?.[rule];
-          if (local !== undefined && isQuiet(local) && !pendingIn(texts, rule)) {
-            f(
-              `${pkg.dir}:${rule}`,
-              `is \`${String(levelOf(local))}\` in \`overrides[${i}]\` (${(override.files ?? []).join(", ")}) with no pending count; turn it on there, or list it as \`"${rule}": "off", // <findings>\``,
-            );
-          }
         }
       }
     }
@@ -321,11 +303,7 @@ export const lintRules = (repo: Repo): Finding[] => {
   }
 
   if (existsSync(join(repo.root, VENDORED))) {
-    f(
-      "lint/anti-slop",
-      VENDORED,
-      `a vendored copy; load \`${ANTI_SLOP}\` (and \`${ANTI_SLOP}/effect\`) and delete it`,
-    );
+    f("lint/anti-slop", VENDORED, `a vendored copy; load \`${ANTI_SLOP}\` and delete it`);
   }
   out.push(...pluginRules(repo));
   return out;

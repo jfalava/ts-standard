@@ -4,6 +4,9 @@ minimumReleaseAgeExcludes = [
   "@types/node",
   # This package; a release would otherwise wait a day before it installs.
   "@jfalava/ts-standard",
+  # The lint preset and the config it pins exactly, so a preset release installs the day it ships.
+  "@cloudflare/oxlint-config",
+  "@nkzw/oxlint-config",
   # Tracks packageManager, which can move on the day Bun releases.
   "bun-types",
   "@effect/tsgo",
