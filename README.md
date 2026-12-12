@@ -18,7 +18,7 @@ It is a standalone checker, not an oxlint plugin, because oxlint lints only Java
   - [Scripts](../docs/scripts.md): script names and bodies, `check` and `fix`, the root fan-out and `ci:build`.
   - [Deploy](../docs/deploy.md): `plan`, `deploy`, `ci:deploy` and `destroy`.
   - [Pins](../docs/pins.md): `packageManager`, exact versions and catalogs, toolchain dependencies, `prepare` and `bunfig.toml`.
-  - [Lint](../docs/lint.md): the oxlint preset, the anti-slop plugins, pending rules and known gaps.
+  - [Lint](../docs/lint.md): the oxlint preset, the anti-slop plugin, pending rules and known gaps.
   - [tsconfig](../docs/tsconfig.md): the base config, the Effect plugin entry and strict flags.
   - [Workflows](../docs/workflows.md): `ci.yml` against the reference, action pins, Dependabot and release workflows.
   - [Architecture](../docs/architecture.md): the `AGENTS.md` line, paths, packages and size of a root `ARCHITECTURE.md`.

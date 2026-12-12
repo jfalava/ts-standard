@@ -47,7 +47,6 @@
     ["lint/pending", "packages/json:vitest/no-conditional-expect", null],
     ["lint/pending", "packages/json:vitest/require-to-throw-message", null],
     ["lint/react", "packages/json:react", null],
-    ["lint/anti-slop", "packages/json:anti-slop-effect", null],
     ["lint/pending", "packages/mangadex:vitest/valid-expect", null],
     ["lint/pending", "packages/mangadex:vitest/require-mock-type-parameters", null],
     ["lint/pending", "packages/mangadex:vitest/no-conditional-expect", null],

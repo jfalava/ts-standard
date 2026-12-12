@@ -2,8 +2,6 @@ import type { DummyRuleMap, OxlintConfig } from "oxlint";
 
 import {
   agentIgnores,
-  antiSlopEffectJsPlugin,
-  antiSlopEffectRules,
   base,
 } from "../oxlint.config.ts";
 
@@ -39,7 +37,6 @@ const adminRules: DummyRuleMap = {
 const config: OxlintConfig = {
   ...base,
   plugins: ["eslint", "react", "typescript", "jsx-a11y", "unicorn", "oxc", "import", "promise"],
-  jsPlugins: [...(base.jsPlugins ?? []), antiSlopEffectJsPlugin],
   categories: {
     correctness: "error",
     suspicious: "warn",
@@ -58,7 +55,6 @@ const config: OxlintConfig = {
   ],
   rules: {
     ...base.rules,
-    ...antiSlopEffectRules,
     ...adminRules,
   },
   overrides: [

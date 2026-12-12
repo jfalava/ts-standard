@@ -58,22 +58,6 @@ const antiSlopRules: DummyRuleMap = {
   "anti-slop/require-safety-comment-for-type-assertion": "error",
 };
 
-// Workspaces with a direct `effect` dependency add this plugin and its rules.
-const antiSlopEffect = {
-  jsPlugin: {
-    name: "anti-slop-effect",
-    specifier: new URL(import.meta.resolve("@jfalava/ts-standard/oxlint/effect")).pathname,
-  },
-  rules: {
-    "anti-slop-effect/no-manual-effect-error-tag": "error",
-    // Pending, as pendingRules below: new to this repo, with their finding counts.
-    "anti-slop-effect/no-manual-tag-comparison": "off", // 11
-    "anti-slop-effect/no-manual-tagged-construction": "off", // 6
-    "anti-slop-effect/no-service-constructor-imports": "error",
-    "anti-slop-effect/prefer-effect-match": "off", // 3
-  } satisfies DummyRuleMap,
-};
-
 // Preset rules left as this repo had them, or turned off for good.
 const policyRules: DummyRuleMap = {
   // Off as before the preset; not widened yet.
@@ -175,11 +159,10 @@ export const workspaceConfig = defineConfig({
   ignorePatterns: [...agentIgnores, "dist/**", "*.d.ts", "**/*.d.ts"],
 });
 
-// workspaceConfig plus the Effect rules, for workspaces with a direct `effect` dependency.
+// workspaceConfig with every rule on, for workspaces with a direct `effect` dependency.
 export const effectWorkspaceConfig = defineConfig({
   ...workspaceConfig,
-  jsPlugins: [...(base.jsPlugins ?? []), antiSlopEffect.jsPlugin],
-  rules: { ...rules, ...antiSlopEffect.rules },
+  rules,
 });
 
 export default defineConfig({

@@ -8,8 +8,7 @@ import type { DummyRuleMap, OxlintConfig } from "oxlint";
 const { options: presetOptions, ...preset } = cloudflare;
 
 // The anti-slop rules the preset does not carry. An absolute path resolves the same from any
-// config that spreads this one. This package does not depend on `effect`, so it does not load
-// @jfalava/ts-standard/oxlint/effect; see examples/workspace for a repo that does.
+// config that spreads this one.
 const antiSlop = fileURLToPath(import.meta.resolve("@jfalava/ts-standard/oxlint"));
 
 // The preset turns on oxlint's `react` plugin, whose rules assume React and report other code.

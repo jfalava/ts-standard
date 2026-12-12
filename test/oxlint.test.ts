@@ -6,7 +6,7 @@ import { join } from "node:path";
 const root = join(import.meta.dir, "..");
 const fixture = join(import.meta.dir, "fixtures", "oxlint");
 
-// A repo loads the built plugins, so both tests below need them.
+// A repo loads the built plugin, so both tests below need it.
 if (Bun.spawnSync(["bun", "run", "build:oxlint"], { cwd: root }).exitCode !== 0) {
   throw new Error("bun run build:oxlint failed");
 }
@@ -16,9 +16,9 @@ type Report = {
 };
 
 // oxlint loads JS plugins in Node, which will not strip types under node_modules, so a repo can
-// only load the built plugins. This builds them, installs this package into a throwaway repo as a
+// only load the built plugin. This builds it, installs this package into a throwaway repo as a
 // dependency and lints a file with one finding per published rule.
-test("the built plugins load from node_modules and report every published rule", () => {
+test("the built plugin loads from node_modules and reports every published rule", () => {
   const repo = mkdtempSync(join(tmpdir(), "ts-standard-oxlint-"));
   mkdirSync(join(repo, "node_modules", "@jfalava"), { recursive: true });
   mkdirSync(join(repo, "node_modules", "@oxlint"), { recursive: true });
@@ -42,13 +42,8 @@ test("the built plugins load from node_modules and report every published rule",
   rmSync(repo, { recursive: true });
   const report: Report = JSON.parse(lint.stdout.toString());
   expect(report.diagnostics.map((d) => [d.code, d.labels[0]?.span.line])).toEqual([
-    ["anti-slop-effect(no-service-constructor-imports)", 5],
-    ["anti-slop(no-module-mocking)", 11],
-    ["anti-slop(require-safety-comment-for-type-assertion)", 13],
-    ["anti-slop-effect(no-manual-effect-error-tag)", 16],
-    ["anti-slop-effect(no-manual-tag-comparison)", 19],
-    ["anti-slop-effect(no-manual-tagged-construction)", 21],
-    ["anti-slop-effect(prefer-effect-match)", 23],
+    ["anti-slop(no-module-mocking)", 6],
+    ["anti-slop(require-safety-comment-for-type-assertion)", 8],
   ]);
 });
 
@@ -61,7 +56,7 @@ test("the example base runs jsx-a11y on any JSX and React rules only with `react
   const modules = join(repo, "node_modules");
   mkdirSync(join(modules, "@jfalava"), { recursive: true });
   symlinkSync(root, join(modules, "@jfalava", "ts-standard"));
-  for (const dep of ["@cloudflare", "@effect", "@oxlint", "oxlint"]) {
+  for (const dep of ["@cloudflare", "@oxlint", "oxlint"]) {
     symlinkSync(join(root, "node_modules", dep), join(modules, dep));
   }
   cpSync(join(fixture, "jsx"), repo, { recursive: true });

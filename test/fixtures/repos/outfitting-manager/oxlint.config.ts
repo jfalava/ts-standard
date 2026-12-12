@@ -12,22 +12,6 @@ const antiSlopRules: DummyRuleMap = {
   "anti-slop/require-safety-comment-for-type-assertion": "error",
 };
 
-// Workspaces with a direct `effect` dependency add this plugin and its rules.
-export const antiSlopEffect = {
-  jsPlugin: {
-    name: "anti-slop-effect",
-    specifier: new URL(import.meta.resolve("@jfalava/ts-standard/oxlint/effect")).pathname,
-  },
-  rules: {
-    "anti-slop-effect/no-manual-effect-error-tag": "error",
-    "anti-slop-effect/no-manual-tag-comparison": "error",
-    "anti-slop-effect/no-manual-tagged-construction": "error",
-    "anti-slop-effect/no-service-constructor-imports": "error",
-    // Pending, as the preset rules below: 28 findings in cli.
-    "anti-slop-effect/prefer-effect-match": "off",
-  } satisfies DummyRuleMap,
-};
-
 // Agent-tool directories can appear anywhere; never lint them as source.
 // Patterns resolve relative to each consuming config's directory.
 export const agentIgnores = [

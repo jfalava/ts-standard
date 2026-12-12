@@ -9,7 +9,6 @@ const { options: presetOptions, ...preset } = cloudflare;
 // The anti-slop rules the preset does not carry, published by @jfalava/ts-standard. Absolute
 // paths, as the preset uses, resolve the same from any config that spreads this one.
 const antiSlop = new URL(import.meta.resolve("@jfalava/ts-standard/oxlint")).pathname;
-const antiSlopEffect = new URL(import.meta.resolve("@jfalava/ts-standard/oxlint/effect")).pathname;
 
 const plugins: NonNullable<OxlintConfig["plugins"]> = [
   ...(preset.plugins ?? []),
@@ -22,11 +21,6 @@ const plugins: NonNullable<OxlintConfig["plugins"]> = [
 const antiSlopRules: DummyRuleMap = {
   "anti-slop/no-module-mocking": "error",
   "anti-slop/require-safety-comment-for-type-assertion": "error",
-  "anti-slop-effect/no-manual-effect-error-tag": "error",
-  "anti-slop-effect/no-manual-tag-comparison": "error",
-  "anti-slop-effect/no-manual-tagged-construction": "error",
-  "anti-slop-effect/no-service-constructor-imports": "error",
-  "anti-slop-effect/prefer-effect-match": "error",
 };
 
 // Preset rules turned off for good.
@@ -48,8 +42,6 @@ const policyRules: DummyRuleMap = {
 // fixed or kept off with a reason, as the preset's migrate-oxlint-config skill describes.
 const pendingRules: DummyRuleMap = {
   // New to this repo with the anti-slop plugins.
-  "anti-slop-effect/no-manual-tag-comparison": "off", // 5
-  "anti-slop-effect/no-service-constructor-imports": "off", // 1
   "anti-slop/require-safety-comment-for-type-assertion": "off", // 4
   // New to this repo with the preset.
   "quality/no-chained-type-assertions": "off", // 1
@@ -65,11 +57,7 @@ const pendingRules: DummyRuleMap = {
 export default defineConfig({
   ...preset,
   plugins: plugins.filter((plugin, index) => plugins.indexOf(plugin) === index),
-  jsPlugins: [
-    ...(preset.jsPlugins ?? []),
-    { name: "anti-slop", specifier: antiSlop },
-    { name: "anti-slop-effect", specifier: antiSlopEffect },
-  ],
+  jsPlugins: [...(preset.jsPlugins ?? []), { name: "anti-slop", specifier: antiSlop }],
   categories: { correctness: "error" },
   env: { ...preset.env, builtin: true },
   overrides: [

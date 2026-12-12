@@ -189,11 +189,20 @@ const tsconfigRules = (repo: Repo): Finding[] => {
       message: "`$schema` must be `./node_modules/@effect/tsgo/schema.json`",
     });
   }
-  if (!pluginEntry(base)) {
+  const effectPlugin = pluginEntry(base);
+  if (!effectPlugin) {
     out.push({
       rule: "tsconfig/effect-plugin",
       where: baseName,
       message: "no `@effect/language-service` plugin entry; Effect diagnostics are off",
+    });
+  } else if (effectPlugin.diagnostics === false) {
+    // Typecheck and oxlint's `--type-check` both pass a floating Effect with it.
+    out.push({
+      rule: "tsconfig/effect-plugin",
+      where: baseName,
+      message:
+        "the `@effect/language-service` entry sets `diagnostics: false`; Effect diagnostics are off",
     });
   }
   if (co.noEmit !== true) {

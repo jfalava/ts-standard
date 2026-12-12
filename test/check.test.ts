@@ -169,7 +169,7 @@ describe("drift fixtures", () => {
     );
     expect(message("lint/preset")).toStartWith("uses `extends`");
     expect(result.errors.filter((f) => f.rule === "lint/anti-slop").map((f) => f.message)).toEqual([
-      "a vendored copy; load `@jfalava/ts-standard/oxlint` (and `@jfalava/ts-standard/oxlint/effect`) and delete it",
+      "a vendored copy; load `@jfalava/ts-standard/oxlint` and delete it",
       "does not load `@jfalava/ts-standard/oxlint`",
     ]);
   });
@@ -222,34 +222,6 @@ test("pins/bunfig rejects the @jfalava/* glob", async () => {
 describe("lint/anti-slop reads each linted package's resolved oxlint config", () => {
   const antiSlop = (result: Result) =>
     result.errors.filter((f) => f.rule === "lint/anti-slop").map((f) => [f.where, f.message]);
-
-  test("a package that depends on effect must load the Effect plugin", async () => {
-    const result = await variant(join("repos", "canary"), (dir) =>
-      replaceIn(
-        join(dir, "oxlint.config.ts"),
-        '{ name: "anti-slop-effect", specifier: antiSlopEffect },',
-        "",
-      ),
-    );
-    expect(antiSlop(result)).toEqual([
-      [
-        ".:anti-slop-effect",
-        "depends on `effect` but does not load `@jfalava/ts-standard/oxlint/effect`",
-      ],
-    ]);
-  });
-
-  test("a package that does not depend on effect must not load it", async () => {
-    const result = await variant(join("repos", "canary"), (dir) =>
-      replaceIn(join(dir, "package.json"), '"effect": "4.1.2"', '"not-effect": "4.1.2"'),
-    );
-    expect(antiSlop(result)).toEqual([
-      [
-        ".:anti-slop-effect",
-        "loads `@jfalava/ts-standard/oxlint/effect` without depending on `effect`; its rules match code shape and report code that is not Effect",
-      ],
-    ]);
-  });
 
   test("every rule of a loaded plugin is on or pending", async () => {
     const config = (dir: string) => join(dir, "oxlint.config.ts");
@@ -305,22 +277,23 @@ describe("lint/anti-slop reads each linted package's resolved oxlint config", ()
     ]);
   });
 
-  // outfitting-manager at this commit keeps prefer-effect-match off in the root config, which
-  // api, cli, contract and iac spread, with its count in a comment above instead of after it.
+  // Every outfitting-manager package config spreads the root one, which keeps the rule pending.
   test("a pending count counts only in the files a package's config is built from", async () => {
-    const off = '"anti-slop-effect/prefer-effect-match": "off",';
-    const pending = '"anti-slop-effect/prefer-effect-match": "off", // 28';
-    const effectPackages = ["api", "cli", "contract", "iac"].map(
-      (pkg) => `${pkg}:anti-slop-effect/prefer-effect-match`,
-    );
-    // docs lints with its own config, which no Effect package imports.
+    const rule = "anti-slop/require-safety-comment-for-type-assertion";
+    const counted = `"${rule}": "off", // 31 (new to this repo)`;
+    const off = `"${rule}": "off",`;
+    const pending = `"${rule}": "off", // 31`;
+    // docs counts it in its own config, which no other package imports.
     const elsewhere = await variant(join("repos", "outfitting-manager"), (dir) => {
+      replaceIn(join(dir, "oxlint.config.ts"), counted, off);
       const docs = join(dir, "docs", "oxlint.config.ts");
       writeFileSync(docs, `// ${pending}\n${readFileSync(docs, "utf8")}`);
     });
-    expect(antiSlop(elsewhere).map(([where]) => where)).toEqual(effectPackages);
+    expect(antiSlop(elsewhere).map(([where]) => where)).toEqual(
+      ["api", "cli", "contract", "iac", "router"].map((pkg) => `${pkg}:${rule}`),
+    );
     const shared = await variant(join("repos", "outfitting-manager"), (dir) =>
-      replaceIn(join(dir, "oxlint.config.ts"), off, pending),
+      replaceIn(join(dir, "oxlint.config.ts"), counted, pending),
     );
     expect(antiSlop(shared)).toEqual([]);
   });
@@ -414,6 +387,53 @@ describe("lint/anti-slop reads each linted package's resolved oxlint config", ()
     expect(rows(plugin.errors)).toEqual([
       ["lint/anti-slop", ".:anti-slop/require-safety-comment-for-type-assertion", null],
       ["standard/stale-exception", ".:anti-slop", null],
+    ]);
+  });
+});
+
+// @effect/tsgo's diagnostics are the Effect lint; ts-standard no longer ships an Effect plugin.
+describe("Effect lint comes from @effect/tsgo's diagnostics", () => {
+  // The specifier no longer resolves, so the config cannot load; the finding says what to do. A
+  // comment that names it changes nothing, since the config still loads.
+  test("a config that still loads the removed anti-slop Effect plugin", async () => {
+    const effect = (result: Result) =>
+      result.errors.filter((f) => f.rule === "lint/effect").map((f) => [f.where, f.message]);
+    const append = (line: string) => (dir: string) => {
+      const config = join(dir, "oxlint.config.ts");
+      writeFileSync(config, `${readFileSync(config, "utf8")}\n${line}\n`);
+    };
+    const loads = await variant(
+      join("repos", "canary"),
+      append('export const gone = import.meta.resolve("@jfalava/ts-standard/oxlint/effect");'),
+    );
+    expect(effect(loads)).toEqual([
+      [
+        ".:anti-slop-effect",
+        "loads `@jfalava/ts-standard/oxlint/effect`, which ts-standard no longer ships; remove the `anti-slop-effect` plugin, its rules, and the `oxlint-disable` comments and `standard.config.ts` exceptions that name them. @effect/tsgo's diagnostics lint Effect code",
+      ],
+    ]);
+    const mentions = await variant(
+      join("repos", "canary"),
+      append("// 0.4.0 dropped @jfalava/ts-standard/oxlint/effect"),
+    );
+    expect(effect(mentions)).toEqual([]);
+  });
+
+  // `diagnostics: false` silences both typecheck and oxlint's `--type-check`.
+  test("the Effect language service keeps its diagnostics on", () => {
+    const result = example("workspace", (dir) =>
+      replaceIn(
+        join(dir, "tsconfig.base.json"),
+        '{ "name": "@effect/language-service" }',
+        '{ "name": "@effect/language-service", "diagnostics": false }',
+      ),
+    );
+    expect(result.errors.map((f) => [f.rule, f.where, f.message])).toEqual([
+      [
+        "tsconfig/effect-plugin",
+        "tsconfig.base.json",
+        "the `@effect/language-service` entry sets `diagnostics: false`; Effect diagnostics are off",
+      ],
     ]);
   });
 });
