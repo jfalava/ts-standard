@@ -36,5 +36,5 @@
     "tsrs": "7.1.0-beta.tsrs5",
     "vitest": "5.1.1"
   },
-  "packageManager": "bun@1.4.5"
+  "packageManager": "bun@1.5.0"
 }
