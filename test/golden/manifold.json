@@ -1,5 +1,6 @@
 {
   "errors": [
+    ["pins/bunfig", "bunfig.toml", null],
     ["lint/pending", "iac:vitest/valid-expect", null],
     ["lint/pending", "iac:vitest/require-mock-type-parameters", null],
     ["lint/pending", "iac:vitest/no-conditional-expect", null],

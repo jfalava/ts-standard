@@ -1,5 +1,6 @@
 {
   "errors": [
+    ["pins/bunfig", "bunfig.toml", null],
     ["lint/react", "api:react", null],
     ["lint/react", "cli:react", null],
     ["lint/react", "contract:react", null],

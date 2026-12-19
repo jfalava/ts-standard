@@ -72,6 +72,7 @@ export const pinRules = (repo: Repo): Finding[] => {
     return cats.get(spec.slice(8))?.[dep];
   };
   const catalogued = new Set([...cats.values()].flatMap((e) => Object.keys(e)));
+  const bunTypes = new Set<string>();
 
   for (const pkg of [root, ...repo.workspaces]) {
     for (const [dep, spec] of depsOf(pkg)) {
@@ -104,9 +105,10 @@ export const pinRules = (repo: Repo): Finding[] => {
           "`typescript` is only for Astro docs and Pulumi packages; tsrs is the compiler",
         );
       }
-      if ((dep === "bun-types" || dep === "@types/bun") && bunVersion !== undefined) {
+      if (dep === "bun-types" || dep === "@types/bun") {
+        bunTypes.add(dep);
         const v = resolve(dep, spec);
-        if (v !== bunVersion) {
+        if (bunVersion !== undefined && v !== bunVersion) {
           f(
             "pins/bun-types",
             pkg.dir,
@@ -140,7 +142,10 @@ export const pinRules = (repo: Repo): Finding[] => {
       );
     }
     const excludes: string[] = install.minimumReleaseAgeExcludes ?? [];
-    const missing = ["@effect/tsgo", ...TSGO_PLATFORMS].filter((p) => !excludes.includes(p));
+    // pins/bun-types holds the Bun types at the packageManager version, which can be a day old.
+    const missing = ["@effect/tsgo", ...TSGO_PLATFORMS, ...bunTypes].filter(
+      (p) => !excludes.includes(p),
+    );
     // Without it a new release of this package waits a day to install. Bun matches these by
     // exact name: a scope glob such as `@jfalava/*` excludes nothing.
     if (!excludes.includes("@jfalava/ts-standard")) {
