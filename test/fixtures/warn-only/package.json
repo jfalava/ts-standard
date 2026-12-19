@@ -30,7 +30,7 @@
     "@effect/tsgo": "0.74.1",
     "@oxlint/plugins": "1.95.0",
     "@types/node": "26.6.7",
-    "bun-types": "1.4.5",
+    "bun-types": "1.5.0",
     "oxfmt": "0.80.0",
     "oxlint": "1.95.0",
     "tsrs": "7.1.0-beta.tsrs5",

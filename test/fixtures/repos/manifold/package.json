@@ -41,7 +41,7 @@
         "tailwindcss": "4.3.5"
       },
       "types": {
-        "bun-types": "1.4.5",
+        "bun-types": "1.5.0",
         "@types/node": "26.6.11"
       },
       "paperback": {
