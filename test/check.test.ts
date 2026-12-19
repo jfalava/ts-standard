@@ -218,6 +218,16 @@ test("pins/bunfig rejects the @jfalava/* glob", async () => {
   ]);
 });
 
+// pins/bun-types holds the Bun types at packageManager's version, which Bun can release today.
+test("pins/bunfig excludes the Bun types package the repo depends on", async () => {
+  const result = await variant("warn-only", (dir) =>
+    replaceIn(join(dir, "package.json"), '"bun-types": "1.5.0"', '"@types/bun": "1.5.0"'),
+  );
+  expect(
+    result.errors.filter((f) => f.rule.startsWith("pins/")).map((f) => [f.rule, f.message]),
+  ).toEqual([["pins/bunfig", "`minimumReleaseAgeExcludes` lacks @types/bun"]]);
+});
+
 // Each case edits one thing in a repo that passes, so the findings below have one cause.
 describe("lint/anti-slop reads each linted package's resolved oxlint config", () => {
   const antiSlop = (result: Result) =>
