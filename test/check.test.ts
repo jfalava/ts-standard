@@ -87,7 +87,10 @@ describe("golden: the six repos", () => {
 });
 
 /** Copies an example with the GitHub files beside it, as a repo has them, edits it and checks it. */
-const example = (name: "package" | "workspace", edit: (dir: string) => void = () => {}): Result => {
+const example = (
+  name: "package" | "workspace" | "vite-plus",
+  edit: (dir: string) => void = () => {},
+): Result => {
   const examples = join(root, "examples");
   const dir = mkdtempSync(join(fixtures, ".variant-"));
   try {
@@ -106,7 +109,7 @@ const example = (name: "package" | "workspace", edit: (dir: string) => void = ()
 
 // The package ships examples/ for repos to copy, so each must pass with the GitHub files beside it.
 describe("examples pass with no findings", () => {
-  for (const name of ["package", "workspace"] as const) {
+  for (const name of ["package", "workspace", "vite-plus"] as const) {
     test(name, () => {
       const result = example(name);
       expect({ errors: rows(result.errors), warnings: rows(result.warnings) }).toEqual({
@@ -115,6 +118,93 @@ describe("examples pass with no findings", () => {
       });
     });
   }
+});
+
+// A Vite+ repo lints every package from the root `vite.config.ts` `lint` block. Each case edits one
+// thing in the example, which passes, so the findings below have one cause.
+describe("Vite+: the root vite.config.ts lint block, per package", () => {
+  const viteConfig = (dir: string) => join(dir, "vite.config.ts");
+
+  test("an override applies only to the packages whose files its globs match", () => {
+    const result = example("vite-plus", (dir) =>
+      replaceIn(
+        viteConfig(dir),
+        '{ files: ["web/**"], ...react }',
+        '{ files: ["api/**"], ...react }',
+      ),
+    );
+    expect(sorted(rows(result.errors))).toEqual(
+      sorted([
+        ["lint/react", "api:react", null],
+        ["lint/react", "web:react", null],
+      ]),
+    );
+  });
+
+  test("a kept rule quieted in a package's override is pending only there", () => {
+    const quiet = (count: string) => (dir: string) =>
+      replaceIn(
+        join(dir, "web/lint.ts"),
+        '"jsx-a11y/label-has-associated-control": "error",',
+        `"jsx-a11y/label-has-associated-control": "error",\n    "anti-slop/no-module-mocking": "off",${count}`,
+      );
+    expect(rows(example("vite-plus", quiet("")).errors)).toEqual([
+      ["lint/anti-slop", "web:anti-slop/no-module-mocking", null],
+    ]);
+    expect(rows(example("vite-plus", quiet(" // 2")).errors)).toEqual([]);
+  });
+
+  // The preset's own `options` turn both on, so only an explicit `false` turns the check off.
+  test("lint.options type checks", () => {
+    const result = example("vite-plus", (dir) =>
+      replaceIn(viteConfig(dir), "typeCheck: true,", "typeCheck: false,"),
+    );
+    expect(rows(result.errors)).toEqual([["lint/vite-plus", "vite.config.ts", null]]);
+  });
+
+  test("no config that Vite+ ignores, and no second copy of a tool it brings", () => {
+    const result = example("vite-plus", (dir) => {
+      writeFileSync(join(dir, "web/vite.config.ts"), "export default {\n  lint: {},\n};\n");
+      cpSync(
+        join(root, "examples/workspace/api/oxlint.config.ts"),
+        join(dir, "api/oxlint.config.ts"),
+      );
+      replaceIn(
+        join(dir, "package.json"),
+        '"vite-plus": "catalog:build"\n',
+        '"vite-plus": "catalog:build",\n    "oxfmt": "0.83.0"\n',
+      );
+    });
+    expect(sorted(rows(result.errors))).toEqual(
+      sorted([
+        ["lint/vite-plus", "web/vite.config.ts", null],
+        ["lint/vite-plus", "api/oxlint.config.ts", null],
+        ["pins/toolchain-deps", ".", null],
+      ]),
+    );
+    // A script that runs the tool itself keeps it.
+    const used = example("vite-plus", (dir) => {
+      replaceIn(
+        join(dir, "package.json"),
+        '"vite-plus": "catalog:build"\n',
+        '"vite-plus": "catalog:build",\n    "oxfmt": "0.83.0"\n',
+      );
+      replaceIn(
+        join(dir, "package.json"),
+        '"lint": "bun',
+        '"fmt:md": "oxfmt docs",\n    "lint": "bun',
+      );
+    });
+    expect(rows(used.errors)).toEqual([]);
+  });
+
+  test("packages follow the Vite+ script bodies unless the config lists them", () => {
+    const oxcCheck = "bun run lint && bun run format:check && bun run typecheck && bun run test";
+    const result = example("vite-plus", (dir) =>
+      replaceIn(join(dir, "api/package.json"), '"vp check && bun run test"', `"${oxcCheck}"`),
+    );
+    expect(rows(result.errors)).toEqual([["scripts/check-body", "api", "check"]]);
+  });
 });
 
 describe("drift fixtures", () => {

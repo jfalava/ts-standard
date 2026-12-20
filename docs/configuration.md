@@ -32,7 +32,9 @@ export default defineStandard({
 
 `ci.branches` and `release.branch` are for repos that promote `main` to a release branch, such as `stable`, through a merged pull request and tag only what that branch holds. With `ci.branches`, `ci.yml` triggers on `push: branches: [...]` and `pull_request: branches: [...]` naming exactly those branches, in that order, instead of the reference's every push and pull request; the rest of `ci.yml` is still compared with the reference. A push to any other branch then runs CI only through its pull request. With `release.branch`, every tag-triggered workflow fails a tag whose commit is not on that branch (`workflows/release-branch`). Both are opt-in: a repo without a release branch, such as one that tags `main`, omits them.
 
-Toolchains set what `typecheck` must be: `effect-tsgo tsrs --noEmit` for `oxc` and `vite-plus`, `astro check` for `astro`, and `tsc --noEmit` for `pulumi`. `astro` and `pulumi` packages may also depend on `typescript`, and are not held to the tsconfig base rules.
+Toolchains set what `typecheck` must be: `effect-tsgo tsrs --noEmit` for `oxc`, `vp check --no-fmt --no-lint` for `vite-plus`, `astro check` for `astro`, and `tsc --noEmit` for `pulumi`. A `vite-plus` package's `check` is `vp check && bun run test`, which formats, lints and type checks in one pass, and its `fix` is `vp check --fix`. `astro` and `pulumi` packages may also depend on `typescript`, and are not held to the tsconfig base rules.
+
+A repo where any script runs `vp lint` or `vp check` lints through its root `vite.config.ts` (see [lint rules](lint.md)), and packages it does not list in `toolchains` are `vite-plus`. Elsewhere they are `oxc`.
 
 ## Exceptions
 

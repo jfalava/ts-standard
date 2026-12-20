@@ -67,7 +67,16 @@ Zero pending is the policy for every lint rule. A rule that fails when first tur
 
 Unused disables are errors, so a disable goes when its finding does. Moving a rule from the pending map into the policy map as a plain `off` passes the checker; treat it as a policy change the user decides, not a way to empty the map.
 
-Accepted gaps, which pass the checker and need no fix: a `categories: { suspicious: "warn" }` entry may stay where a repo has one, and no check sees a category; pending counts are not compared with a lint run; packages that lint through `vp lint` are skipped by the lint rules; `@effect/tsgo` preset rules at `warn` are the preset's policy.
+Accepted gaps, which pass the checker and need no fix: a `categories: { suspicious: "warn" }` entry may stay where a repo has one, and no check sees a category; pending counts are not compared with a lint run; `@effect/tsgo` preset rules at `warn` are the preset's policy.
+
+## Vite+ repos
+
+A repo where any script runs `vp lint` or `vp check` is a Vite+ repo, and every package it does not list in `toolchains` follows the `vite-plus` column. Start from `examples/vite-plus`.
+
+- Lint config lives only in the root `vite.config.ts` `lint` block, which `vp lint` and `vp check` read from every package directory. It is the root `oxlint.config.ts` above moved into `lint`: the preset spread in, `options` split off and spread into `lint.options` with `typeAware: true` and `typeCheck: true`, `react` filtered out of `plugins`, and the anti-slop plugin by absolute path. Delete every `oxlint.config.ts`, and keep no `lint` or `fmt` block in a package's `vite.config.ts`; `vp check` ignores both.
+- A package's own settings, such as `react`, live in a file the package exports from (`web/lint.ts`) and enter the root config as a `lint.overrides` entry with `files: ["<pkg>/**"]`. The checker applies an override to a package when its `files` match one of the package's files.
+- Package scripts: `check` is `vp check && bun run test`, one pass that formats, lints and type checks; `fix` is `vp check --fix`; `lint` is `vp lint`, `lint:fix` is `vp lint --fix`; `format` is `vp fmt`, `format:check` is `vp fmt --check`; `typecheck` is `vp check --no-fmt --no-lint`; `test` is `vp test run`. The root fans out as above and runs `vp fmt --check` where an `oxc` repo runs `oxfmt --check`.
+- Root `devDependencies` are `@cloudflare/oxlint-config`, `@effect/tsgo`, `@jfalava/ts-standard` and `vite-plus` 1.11.1; drop `oxlint`, `oxfmt`, `tsrs` and `@oxlint/plugins` everywhere, because Vite+ pins its own and `effect-tsgo patch` patches them. Bump `vite-plus` and `@effect/tsgo` together: `prepare` fails when `@effect/tsgo` does not list the `tsrs` and `oxlint` versions that `vite-plus` pins.
 
 ## Workflows
 

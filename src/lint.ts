@@ -1,7 +1,8 @@
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { basename, dirname, join, relative, resolve } from "node:path";
 
 import type { Finding } from "./finding.ts";
+import { runsVitePlusLint } from "./repo.ts";
 import type { Pkg, Repo } from "./repo.ts";
 
 const PRESET = "@cloudflare/oxlint-config";
@@ -33,11 +34,29 @@ const DEP_FIELDS = ["dependencies", "devDependencies", "peerDependencies", "opti
 const dependsOn = (pkg: Pkg, name: string): boolean =>
   DEP_FIELDS.some((f) => pkg.json[f]?.[name] !== undefined);
 
+/** The file `vp lint` and `vp check` read their `lint` block from, even in a package directory. */
+const VITE_CONFIG = "vite.config.ts";
+
+interface LintSource {
+  readonly path: string;
+  /** The config is the `lint` block of the root `vite.config.ts`, shared by every package. */
+  readonly vite: boolean;
+}
+
 /**
- * The oxlint config a package's scripts lint with: the `-c`/`--config` one scripts pass, or else
- * the nearest `oxlint.config.ts` up to the root. Undefined when no script runs oxlint.
+ * The config a package's scripts lint with: the root `vite.config.ts` when a script runs
+ * `vp lint` or `vp check`; else the `-c`/`--config` file an `oxlint` script passes, or the nearest
+ * `oxlint.config.ts` up to the root. Undefined when no script lints.
  */
-const lintConfigOf = (repo: Repo, pkg: Pkg): string | undefined => {
+const lintSourceOf = (repo: Repo, pkg: Pkg): LintSource | undefined => {
+  if (Object.values(pkg.scripts).some(runsVitePlusLint)) {
+    return { path: join(repo.root, VITE_CONFIG), vite: true };
+  }
+  const path = oxlintConfigOf(repo, pkg);
+  return path === undefined ? undefined : { path, vite: false };
+};
+
+const oxlintConfigOf = (repo: Repo, pkg: Pkg): string | undefined => {
   const runs = Object.values(pkg.scripts).filter((s) => /(?:^|[\s;&|(])oxlint(?:\s|$)/.test(s));
   if (runs.length === 0) {
     return undefined;
@@ -126,6 +145,40 @@ const sourcesOf = (path: string, seen = new Map<string, string>()): Map<string, 
   return seen;
 };
 
+/** A package's files, repo-relative, without `node_modules` or `.git`. */
+const filesOf = (repo: Repo, pkg: Pkg): string[] => {
+  const out: string[] = [];
+  const visit = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name === "node_modules" || entry.name === ".git") {
+        continue;
+      }
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        visit(path);
+      } else {
+        out.push(relative(repo.root, path));
+      }
+    }
+  };
+  visit(pkg.abs);
+  return out;
+};
+
+/**
+ * Whether a root `lint.overrides` entry applies to a package: one of its `files` globs, which
+ * resolve from the root, matches one of the package's files. A glob without a `/` is also tried
+ * against each file name, as oxlint matches it in any directory.
+ */
+const reaches = (globs: readonly string[] | undefined, files: readonly string[]): boolean =>
+  globs === undefined ||
+  globs.some((glob) => {
+    const pattern = new Bun.Glob(glob.replace(/^\.\//, ""));
+    return files.some(
+      (f) => pattern.match(f) || (!glob.includes("/") && pattern.match(basename(f))),
+    );
+  });
+
 /**
  * A rule kept off or at `warn` on purpose sits in a pending map with its finding count, as
  * `"anti-slop/x": "off", // 4` or `"x": "warn", // 4`, in one of the files the package's config
@@ -154,16 +207,22 @@ const pluginRules = (repo: Repo): Finding[] => {
   const pending = (where: string, message: string) =>
     out.push({ rule: "lint/pending", where, message });
   for (const pkg of [repo.rootPkg, ...repo.workspaces]) {
-    const path = lintConfigOf(repo, pkg);
-    if (path === undefined) {
+    const source = lintSourceOf(repo, pkg);
+    // `lintRules` reports a missing `vite.config.ts` or `lint` block once for the repo.
+    if (source === undefined || (source.vite && !existsSync(source.path))) {
       continue;
     }
+    const { path } = source;
     const texts = [...sourcesOf(path).values()];
     let config: Resolved;
     try {
-      // oxlint imports the config the same way; it runs the repo's own code.
+      // oxlint and Vite+ import the config the same way; it runs the repo's own code.
       const mod = import.meta.require(path);
-      config = mod.default ?? mod;
+      const exported = mod.default ?? mod;
+      if (source.vite && exported.lint === undefined) {
+        continue;
+      }
+      config = source.vite ? exported.lint : exported;
     } catch (error) {
       // Bun's own error names the package, not the export it lost.
       if (texts.some((text) => text.includes(REMOVED_EFFECT))) {
@@ -177,13 +236,19 @@ const pluginRules = (repo: Repo): Finding[] => {
       }
       continue;
     }
+    // A package config's overrides all apply to it. The root `lint` block's apply to a package
+    // only where their globs reach its files. Each keeps its index for the messages.
+    const files = source.vite ? filesOf(repo, pkg) : [];
+    const overrides = (config.overrides ?? [])
+      .map((override, i) => ({ override, i }))
+      .filter(({ override }) => !source.vite || reaches(override.files, files));
     // A rule the repo sets to `warn` is pending work that passes the gate: it carries its count.
     // Warnings a preset sets, such as @effect/tsgo's diagnostics, are the preset's policy.
     const scopes = [
       { label: "", rules: config.rules },
-      ...(config.overrides ?? []).map((o, i) => ({
-        label: ` in \`overrides[${i}]\` (${(o.files ?? []).join(", ")})`,
-        rules: o.rules,
+      ...overrides.map(({ override, i }) => ({
+        label: ` in \`overrides[${i}]\` (${(override.files ?? []).join(", ")})`,
+        rules: override.rules,
       })),
     ];
     for (const { label, rules } of scopes) {
@@ -205,15 +270,16 @@ const pluginRules = (repo: Repo): Finding[] => {
     // The preset turns oxlint's `react` plugin on, hooks rules included. Its rules assume React,
     // so it belongs exactly where the package depends on `react`; an override can enable it too.
     const react = dependsOn(pkg, "react");
-    const reactOn = [config.plugins, ...(config.overrides ?? []).map((o) => o.plugins)].some(
+    const reactOn = [config.plugins, ...overrides.map(({ override }) => override.plugins)].some(
       (plugins) => plugins?.includes("react") === true,
     );
     if (react && !reactOn) {
       out.push({
         rule: "lint/react",
         where: `${pkg.dir}:react`,
-        message:
-          "depends on `react` but does not enable oxlint's `react` plugin; add `react.plugin` and `react.rules` from the root config, as examples/workspace/web does",
+        message: source.vite
+          ? `depends on \`react\` but no \`lint.overrides\` entry that reaches it enables oxlint's \`react\` plugin; add one with \`files: ["${pkg.dir === "." ? "" : `${pkg.dir}/`}**"]\`, as examples/vite-plus/web does`
+          : "depends on `react` but does not enable oxlint's `react` plugin; add `react.plugin` and `react.rules` from the root config, as examples/workspace/web does",
       });
     } else if (!react && reactOn) {
       out.push({
@@ -245,7 +311,7 @@ const pluginRules = (repo: Repo): Finding[] => {
         );
       }
       // An override that quiets a kept rule for some files is the same as quieting it.
-      for (const [i, override] of (config.overrides ?? []).entries()) {
+      for (const { override, i } of overrides) {
         const local = override.rules?.[rule];
         if (local !== undefined && isQuiet(local) && !pendingIn(texts, rule)) {
           f(
@@ -259,36 +325,97 @@ const pluginRules = (repo: Repo): Finding[] => {
   return out;
 };
 
+/**
+ * What only a Vite+ repo needs: a `lint` block that type checks, no package `lint` or `fmt` block
+ * that `vp check` would ignore, and no `oxlint.config.ts` that nothing lints with.
+ */
+const vitePlusConfigRules = (repo: Repo, rootConfig: string): Finding[] => {
+  const out: Finding[] = [];
+  const f = (where: string, message: string) =>
+    out.push({ rule: "lint/vite-plus", where, message });
+  let lint: { options?: { typeAware?: unknown; typeCheck?: unknown } } | undefined;
+  let loaded = true;
+  try {
+    const mod = import.meta.require(rootConfig);
+    lint = (mod.default ?? mod).lint;
+  } catch {
+    // `lint/anti-slop` reports the load error for each package that lints with it.
+    loaded = false;
+  }
+  if (loaded && lint === undefined) {
+    f(VITE_CONFIG, "has no `lint` block, so `vp lint` and `vp check` run oxlint's defaults");
+  } else if (loaded && (lint?.options?.typeAware !== true || lint.options.typeCheck !== true)) {
+    f(
+      VITE_CONFIG,
+      "`lint.options` must set `typeAware: true` and `typeCheck: true`; without both, `vp check` skips type checking and Effect diagnostics fail nothing",
+    );
+  }
+  for (const pkg of repo.workspaces) {
+    const path = join(pkg.abs, VITE_CONFIG);
+    if (existsSync(path) && /^\s*(?:lint|fmt)\s*:/m.test(readFileSync(path, "utf8"))) {
+      f(
+        relative(repo.root, path),
+        "has its own `lint` or `fmt` block, which `vp check` ignores; move it into a `lint.overrides` or `fmt.overrides` entry of the root config",
+      );
+    }
+  }
+  const used = new Set<string>();
+  for (const pkg of [repo.rootPkg, ...repo.workspaces]) {
+    const source = lintSourceOf(repo, pkg);
+    if (source !== undefined && !source.vite) {
+      for (const path of sourcesOf(source.path).keys()) {
+        used.add(path);
+      }
+    }
+  }
+  for (const pkg of [repo.rootPkg, ...repo.workspaces]) {
+    const path = join(pkg.abs, "oxlint.config.ts");
+    if (existsSync(path) && !used.has(path)) {
+      f(
+        relative(repo.root, path),
+        "nothing lints with it: Vite+ reads the root `vite.config.ts` `lint` block; delete it",
+      );
+    }
+  }
+  return out;
+};
+
 export const lintRules = (repo: Repo): Finding[] => {
   const out: Finding[] = [];
   const f = (rule: string, where: string, message: string) => out.push({ rule, where, message });
 
-  const rootConfig = join(repo.root, "oxlint.config.ts");
+  // A Vite+ repo's preset lives in the root `vite.config.ts` `lint` block, the only one Vite+ reads.
+  const file = repo.vitePlus ? VITE_CONFIG : "oxlint.config.ts";
+  const rootConfig = join(repo.root, file);
   if (!existsSync(rootConfig)) {
-    f("lint/preset", "oxlint.config.ts", "missing");
+    f(
+      "lint/preset",
+      file,
+      repo.vitePlus ? "missing; `vp lint` and `vp check` read its `lint` block" : "missing",
+    );
   } else {
     const text = readFileSync(rootConfig, "utf8");
     if (!new RegExp(`from\\s+["']${PRESET}["']`).test(text)) {
-      f("lint/preset", "oxlint.config.ts", `does not import \`${PRESET}\``);
+      f("lint/preset", file, `does not import \`${PRESET}\``);
     }
     // `options` (type-aware, unused directives) is root-only: oxlint rejects it from a config
     // that another config spreads, so it is split off the preset and spread back at the root.
+    // Vite+ takes it as `lint.options`, so it is split off and spread there.
     const split = /const\s*\{\s*options\s*:\s*(\w+)\s*,\s*\.\.\.\s*\w+\s*\}\s*=/.exec(text);
     if (!split) {
       f(
         "lint/preset",
-        "oxlint.config.ts",
+        file,
         "split the preset's root-only `options` off (`const { options: presetOptions, ...preset } = cloudflare`)",
       );
     } else if (!text.includes(`...${split[1]}`)) {
-      f("lint/preset", "oxlint.config.ts", `\`${split[1]}\` is never spread into \`options\``);
+      f("lint/preset", file, `\`${split[1]}\` is never spread into \`options\``);
     }
     if (!/\bcorrectness\s*:/.test(text)) {
-      f(
-        "lint/preset",
-        "oxlint.config.ts",
-        "set `categories.correctness`; the preset turns the category off",
-      );
+      f("lint/preset", file, "set `categories.correctness`; the preset turns the category off");
+    }
+    if (repo.vitePlus) {
+      out.push(...vitePlusConfigRules(repo, rootConfig));
     }
   }
   for (const pkg of [repo.rootPkg, ...repo.workspaces]) {

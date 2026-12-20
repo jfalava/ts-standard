@@ -4,6 +4,7 @@ import { join, relative } from "node:path";
 import type { Finding } from "./finding.ts";
 import { catalogs, readJsonc } from "./repo.ts";
 import type { Pkg, Repo } from "./repo.ts";
+import { parseScript } from "./shell.ts";
 
 const EXACT = /^(npm:(@[\w.-]+\/)?[\w.-]+@)?\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/;
 const PINNED_GIT = /^(github:|git\+[a-z]+:\/\/|https:\/\/github\.com\/)[^#]+#[0-9a-f]{40}$/;
@@ -16,6 +17,10 @@ const ROOT_TOOLS = [
   "oxlint",
   "tsrs",
 ];
+/** Vite+ pins its own oxlint, @oxlint/plugins, oxfmt and tsrs, and `effect-tsgo patch` patches them. */
+const VITE_PLUS_ROOT_TOOLS = ["@cloudflare/oxlint-config", "@effect/tsgo", "vite-plus"];
+/** Tools Vite+ installs; a repo of its own adds a second version that only a direct script uses. */
+const VITE_PLUS_BUNDLED = new Set(["oxfmt", "oxlint", "tsrs"]);
 const TSGO_PLATFORMS = [
   "darwin-arm64",
   "darwin-x64",
@@ -73,9 +78,22 @@ export const pinRules = (repo: Repo): Finding[] => {
   };
   const catalogued = new Set([...cats.values()].flatMap((e) => Object.keys(e)));
   const bunTypes = new Set<string>();
+  // The binaries the repo's scripts call directly, such as `oxfmt` in a script that formats.
+  const direct = new Set(
+    [root, ...repo.workspaces].flatMap((pkg) =>
+      Object.values(pkg.scripts).flatMap((body) => parseScript(body).map((cmd) => cmd.argv[0])),
+    ),
+  );
 
   for (const pkg of [root, ...repo.workspaces]) {
     for (const [dep, spec] of depsOf(pkg)) {
+      if (repo.vitePlus && VITE_PLUS_BUNDLED.has(dep) && !direct.has(dep)) {
+        f(
+          "pins/toolchain-deps",
+          pkg.dir,
+          `\`${dep}\` comes with \`vite-plus\`, and no script runs it directly; remove it, so one version is installed`,
+        );
+      }
       if (spec.startsWith("catalog:")) {
         if (resolve(dep, spec) === undefined) {
           f("pins/exact", pkg.dir, `\`${dep}\`: \`${spec}\` has no entry for it`);
@@ -119,7 +137,7 @@ export const pinRules = (repo: Repo): Finding[] => {
     }
   }
   const rootDev = root.json.devDependencies ?? {};
-  for (const tool of ROOT_TOOLS) {
+  for (const tool of repo.vitePlus ? VITE_PLUS_ROOT_TOOLS : ROOT_TOOLS) {
     if (rootDev[tool] === undefined) {
       f("pins/toolchain-deps", ".", `root \`devDependencies\` lacks \`${tool}\``);
     }

@@ -48,7 +48,8 @@
     "bun-types": "1.5.0",
     "oxfmt": "0.82.0",
     "oxlint": "1.98.0",
-    "tsrs": "7.1.0"
+    "tsrs": "7.1.0",
+    "vite-plus": "1.11.1"
   },
   "peerDependencies": {
     "@oxlint/plugins": "^1.95.0"
