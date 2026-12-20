@@ -19,7 +19,10 @@ export interface Exception {
 export interface StandardConfig {
   /** Public repos gate on `ci.yml`; private ones gate on Workers Builds and have none. Default "public". */
   readonly visibility?: "public" | "private";
-  /** Package directory to toolchain. Packages not listed are "oxc". */
+  /**
+   * Package directory to toolchain. Packages not listed are "vite-plus" in a repo where a script
+   * runs `vp lint` or `vp check`, and "oxc" elsewhere.
+   */
   readonly toolchains?: Readonly<Record<string, Toolchain>>;
   /** What this repo's `ci.yml` adds to the reference. */
   readonly ci?: {

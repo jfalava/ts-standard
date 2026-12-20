@@ -102,11 +102,13 @@ export const scriptRules = (repo: Repo): Finding[] => {
   // --- leaf bodies
   for (const pkg of leaves(repo)) {
     const s = pkg.scripts;
+    const vitePlus = pkg.toolchain === "vite-plus";
     if (s.check !== undefined) {
+      // `vp check` formats, lints and type checks in one pass.
       const want = [
-        "bun run lint",
-        "bun run format:check",
-        "bun run typecheck",
+        ...(vitePlus
+          ? ["vp check"]
+          : ["bun run lint", "bun run format:check", "bun run typecheck"]),
         ...(s.test ? ["bun run test"] : []),
       ];
       const got = raws(s.check);
@@ -121,17 +123,13 @@ export const scriptRules = (repo: Repo): Finding[] => {
         );
       }
     }
-    if (s.fix !== undefined && s.fix !== "bun run lint:fix && bun run format") {
-      f(
-        "scripts/fix-body",
-        pkg,
-        "fix",
-        `expected \`bun run lint:fix && bun run format\`; got \`${s.fix}\``,
-      );
+    const fix = vitePlus ? "vp check --fix" : "bun run lint:fix && bun run format";
+    if (s.fix !== undefined && s.fix !== fix) {
+      f("scripts/fix-body", pkg, "fix", `expected \`${fix}\`; got \`${s.fix}\``);
     }
     const typecheck = {
       oxc: "effect-tsgo tsrs --noEmit",
-      "vite-plus": "effect-tsgo tsrs --noEmit",
+      "vite-plus": "vp check --no-fmt --no-lint",
       astro: "astro check",
       pulumi: "tsc --noEmit",
     }[pkg.toolchain];
@@ -198,7 +196,7 @@ export const scriptRules = (repo: Repo): Finding[] => {
             "scripts/test-runs-once",
             pkg,
             "test",
-            `\`${cmd.raw}\` starts watch mode; use \`vitest run\``,
+            `\`${cmd.raw}\` starts watch mode; use \`${bin === "vp" ? "vp test run" : "vitest run"}\``,
           );
         }
       }

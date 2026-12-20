@@ -1,0 +1,22 @@
+{
+  "name": "@example/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "vp check && bun run test",
+    "fix": "vp check --fix",
+    "format": "vp fmt",
+    "format:check": "vp fmt --check",
+    "lint": "vp lint",
+    "lint:fix": "vp lint --fix",
+    "test": "vp test run",
+    "typecheck": "vp check --no-fmt --no-lint"
+  },
+  "dependencies": {
+    "react": "catalog:react"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:types",
+    "vite-plus": "catalog:build"
+  }
+}

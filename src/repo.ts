@@ -20,21 +20,21 @@ export interface Repo {
   /** Workspace packages, excluding the root. Empty for single-package repos. */
   readonly workspaces: readonly Pkg[];
   readonly isWorkspace: boolean;
+  /** A script runs `vp lint` or `vp check`, so the repo lints through its root `vite.config.ts`. */
+  readonly vitePlus: boolean;
   pkgAt(dir: string): Pkg | undefined;
 }
 
 export const readJsonc = (path: string): unknown => Bun.JSONC.parse(readFileSync(path, "utf8"));
 
-const loadPkg = (root: string, dir: string, config: StandardConfig): Pkg => {
+/** Whether a script lints with Vite+, which reads the root `vite.config.ts` `lint` block. */
+export const runsVitePlusLint = (script: string): boolean =>
+  /(?:^|[\s;&|(])vp\s+(?:lint|check)(?:\s|$)/.test(script);
+
+const readPkg = (root: string, dir: string) => {
   const abs = join(root, dir);
   const json = JSON.parse(readFileSync(join(abs, "package.json"), "utf8"));
-  return {
-    dir,
-    abs,
-    json,
-    scripts: json.scripts ?? {},
-    toolchain: config.toolchains?.[dir] ?? "oxc",
-  };
+  return { dir, abs, json, scripts: (json.scripts ?? {}) as Record<string, string> };
 };
 
 /** Expands `dir/*` and literal workspace patterns to the directories that hold `manifest`. */
@@ -64,10 +64,19 @@ export const expandWorkspaceGlobs = (
 };
 
 export const loadRepo = (root: string, config: StandardConfig): Repo => {
-  const rootPkg = loadPkg(root, ".", config);
-  const ws = rootPkg.json.workspaces;
+  const rootRead = readPkg(root, ".");
+  const ws = rootRead.json.workspaces;
   const patterns: string[] = Array.isArray(ws) ? ws : (ws?.packages ?? []);
-  const workspaces = expandWorkspaceGlobs(root, patterns).map((dir) => loadPkg(root, dir, config));
+  const read = expandWorkspaceGlobs(root, patterns).map((dir) => readPkg(root, dir));
+  const vitePlus = [rootRead, ...read].some((p) => Object.values(p.scripts).some(runsVitePlusLint));
+  // In a Vite+ repo, packages the config does not list follow the Vite+ column.
+  const fallback: Toolchain = vitePlus ? "vite-plus" : "oxc";
+  const withToolchain = (p: ReturnType<typeof readPkg>): Pkg => ({
+    ...p,
+    toolchain: config.toolchains?.[p.dir] ?? fallback,
+  });
+  const rootPkg = withToolchain(rootRead);
+  const workspaces = read.map(withToolchain);
   const all = [rootPkg, ...workspaces];
   return {
     name: basename(root),
@@ -76,6 +85,7 @@ export const loadRepo = (root: string, config: StandardConfig): Repo => {
     rootPkg,
     workspaces,
     isWorkspace: patterns.length > 0,
+    vitePlus,
     pkgAt: (dir) => {
       const d = dir.replace(/^\.\//, "").replace(/\/$/, "") || ".";
       return all.find((p) => p.dir === d);

@@ -1,0 +1,47 @@
+{
+  "name": "example-vite-plus",
+  "private": true,
+  "workspaces": {
+    "packages": [
+      "api",
+      "web"
+    ],
+    "catalogs": {
+      "build": {
+        "@cloudflare/oxlint-config": "0.3.0",
+        "@effect/tsgo": "0.79.0",
+        "@jfalava/ts-standard": "0.6.0",
+        "vite-plus": "1.11.1"
+      },
+      "types": {
+        "@cloudflare/workers-types": "5.20261128.1",
+        "@types/react": "19.3.3"
+      },
+      "effect": {
+        "effect": "4.1.6"
+      },
+      "react": {
+        "react": "19.3.1"
+      }
+    }
+  },
+  "type": "module",
+  "scripts": {
+    "check": "bun run --workspaces check && vp fmt --check && bun run standard:check",
+    "fix": "bun run --workspaces --if-present fix && vp fmt",
+    "format": "bun run --workspaces --if-present format && vp fmt",
+    "format:check": "bun run --workspaces --if-present format:check && vp fmt --check",
+    "lint": "bun run --workspaces --if-present lint",
+    "prepare": "effect-tsgo patch --no-typescript --tsrs --oxlint",
+    "standard:check": "ts-standard",
+    "test": "bun run --workspaces --if-present test",
+    "typecheck": "bun run --workspaces --if-present typecheck"
+  },
+  "devDependencies": {
+    "@cloudflare/oxlint-config": "catalog:build",
+    "@effect/tsgo": "catalog:build",
+    "@jfalava/ts-standard": "catalog:build",
+    "vite-plus": "catalog:build"
+  },
+  "packageManager": "bun@1.5.0"
+}
