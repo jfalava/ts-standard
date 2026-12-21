@@ -19,7 +19,7 @@ Every package with TypeScript defines these names, each with one meaning. A pack
 
 - `lint`: read-only, `oxlint --type-aware --type-check`. `lint:fix` is the same with `--fix`.
 - `format`: writes, `oxfmt`. `format:check` is `oxfmt --check`.
-- `typecheck`: `effect-tsgo tsrs --noEmit`, never plain `tsrs --noEmit`, which silently passes when the patch did not run. Astro packages use `astro check`; Pulumi packages use `tsc --noEmit`.
+- `typecheck`: `effect-tsgo tsrs --noEmit`, never plain `tsrs --noEmit`, which silently passes when the patch did not run. Astro packages use `astro sync && effect-tsgo tsrs -p tsconfig.astro.json --noEmit --runExternalCode`; Pulumi packages use `tsc --noEmit`.
 - `test`: runs once and exits (`vitest run` or `bun test`), with no network, credentials or deployed infrastructure. Suites that need those are `test:integration` and stay out of `test`.
 - `check`: the read-only gate, exactly `bun run lint && bun run format:check && bun run typecheck && bun run test`, followed only by the package's `bun run <thing>:check` scripts. Every `<thing>:check` must be reached from `check`. Nothing reached from `check` may write a tracked file.
 - `fix`: exactly `bun run lint:fix && bun run format`. This is the only command that rewrites files.
@@ -27,7 +27,7 @@ Every package with TypeScript defines these names, each with one meaning. A pack
 - `ci:build` and `ci:deploy`: root only, for Workers Builds. `ci:build` is `bun run check`, or `bun run check && bun run build` when the deploy needs built output. `ci:deploy` is the non-interactive deploy (`--yes`) and runs no checks.
 - `plan`, `deploy`, `destroy`: `plan` is `alchemy plan`; `deploy` and `destroy` are interactive. All four deploy scripts name the same explicit target (`--stage prod`, `--stack`, or a variable assignment in front). Read the deployed stage from `alchemy state` before adding a `--stage`, because a new name creates a second stack.
 
-Names for everything else: a variant is `<verb>:<variant>` (`test:workers`, `lint:astro`); a read-only verifier of a generator is `<thing>:check`. Aggregates call `bun run test`, never bare `bun test`. No `bunx` or `bun x`, no `pre<script>` hooks besides `prepare`, no `--filter`, no `:global` suffix. A script works on a fresh clone after `bun install`, generating any input it needs.
+Names for everything else: a variant is `<verb>:<variant>` (`test:workers`, `lint:docs`); a read-only verifier of a generator is `<thing>:check`. Aggregates call `bun run test`, never bare `bun test`. No `bunx` or `bun x`, no `pre<script>` hooks besides `prepare`, no `--filter`, no `:global` suffix. A script works on a fresh clone after `bun install`, generating any input it needs.
 
 In a workspace repo the root uses the same names and fans out:
 
@@ -40,12 +40,13 @@ When `check` used to be a fixer in a repo, update its `AGENTS.md` and README in 
 
 ## Typecheck and pins
 
-- Root `prepare` is exactly `effect-tsgo patch --no-typescript --tsrs --oxlint`. It runs on every `bun install`. `--no-typescript` is required when no native `typescript` package is installed, and only Astro and Pulumi packages may depend on `typescript`. Never install with `--ignore-scripts`.
+- Root `prepare` is exactly `effect-tsgo patch --no-typescript --tsrs --oxlint`. It runs on every `bun install`. `--no-typescript` is required when no native `typescript` package is installed, and only Pulumi packages may depend on `typescript`. Never install with `--ignore-scripts`.
 - Root `packageManager` is `bun@1.5.0`, the only place the bun version lives. `bun-types` or `@types/bun` uses the same version. Workflows and Workers Builds read it; remove `bun-version:` inputs and `BUN_VERSION` build variables.
-- Workspace repos keep tool versions exact in a root catalog and reference them as `catalog:build`. The current set is `@cloudflare/oxlint-config` 0.3.0, `@effect/tsgo` 0.79.0, `@jfalava/ts-standard` 0.6.0, `@oxlint/plugins` 1.98.0, `oxfmt` 0.82.0, `oxlint` 1.98.0, `tsrs` 7.1.0. All seven are root `devDependencies`. Single-package repos use the same exact versions in `devDependencies`. Every dependency is an exact version. No `oxlint-tsgolint`.
+- Workspace repos keep tool versions exact in a root catalog and reference them as `catalog:build`. The current set is `@cloudflare/oxlint-config` 0.3.0, `@effect/tsgo` 0.79.0, `@jfalava/ts-standard` 0.7.0, `@oxlint/plugins` 1.98.0, `oxfmt` 0.83.0, `oxlint` 1.98.0, `tsrs` 7.1.0. All seven are root `devDependencies`. Single-package repos use the same exact versions in `devDependencies`. Every dependency is an exact version. No `oxlint-tsgolint`.
 - Bump `@effect/tsgo`, `tsrs` and `oxlint` (with `@oxlint/plugins`) in one change; `prepare` fails the install with `UnsupportedTargetPackageVersionError` on an unsupported pair. Take the pins from the examples of the installed ts-standard version, and check npm for newer supported sets before a bump.
 - `bunfig.toml` sets `minimumReleaseAge = 86400` and lists in `minimumReleaseAgeExcludes`, by exact name, `@jfalava/ts-standard`, `@effect/tsgo`, its seven `@effect/tsgo-<platform>` packages, and the `bun-types` or `@types/bun` the repo depends on, which `packageManager` can move on the day Bun releases. A scope glob such as `@jfalava/*` excludes nothing.
 - tsconfig: one base (`tsconfig.base.json` in a workspace repo, `tsconfig.json` otherwise) with `$schema` `./node_modules/@effect/tsgo/schema.json`, `noEmit: true`, `strict`, `noUncheckedIndexedAccess`, and a `plugins` entry named `@effect/language-service`. Without that entry Effect diagnostics are off and typecheck passes on a floating Effect. Each package has one `tsconfig.json` that extends the base, sets no strict flags or `plugins`, and includes its tests; no `tsconfig.test.json`. Never set `ignoreEffectWarningsInTscExitCode`.
+- Astro packages (`toolchains: { docs: "astro" }`) need no TypeScript 6. Typecheck reads `.astro` files through a `tsconfig.astro.json` that extends the package's `tsconfig.json` and adds `contentMappers: [{ package: "@astrojs/ts-content-mapper", extensions: [".astro"] }]`; keep the mapper out of `tsconfig.json`, which oxlint's type-aware lint reads and rejects with it. oxlint lints `.astro` frontmatter and scripts, so drop `**/*.astro` ignores; oxfmt formats them with `astro: true` and `@astrojs/compiler-rs`. Remove `eslint`, `prettier`, `@astrojs/check` and `typescript`, and their configs. `lint` is `bun run lint:oxlint && bun run lint:docs`.
 
 ## Lint
 

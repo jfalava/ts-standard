@@ -21,6 +21,12 @@ const ROOT_TOOLS = [
 const VITE_PLUS_ROOT_TOOLS = ["@cloudflare/oxlint-config", "@effect/tsgo", "vite-plus"];
 /** Tools Vite+ installs; a repo of its own adds a second version that only a direct script uses. */
 const VITE_PLUS_BUNDLED = new Set(["oxfmt", "oxlint", "tsrs"]);
+/** Tools the oxc toolchain replaces, Astro included, and what does their job. */
+const REPLACED: Readonly<Record<string, string>> = {
+  eslint: "oxlint lints `.astro` frontmatter and scripts",
+  prettier: "oxfmt formats, `.astro` files included",
+  "@astrojs/check": "tsrs type checks `.astro` files through `@astrojs/ts-content-mapper`",
+};
 const TSGO_PLATFORMS = [
   "darwin-arm64",
   "darwin-x64",
@@ -116,12 +122,16 @@ export const pinRules = (repo: Repo): Finding[] => {
           "`oxlint-tsgolint` is not used: tsrs serves type-aware lint",
         );
       }
-      if (dep === "typescript" && pkg.toolchain !== "astro" && pkg.toolchain !== "pulumi") {
+      if (dep === "typescript" && pkg.toolchain !== "pulumi") {
         f(
           "pins/toolchain-deps",
           pkg.dir,
-          "`typescript` is only for Astro docs and Pulumi packages; tsrs is the compiler",
+          "`typescript` is only for Pulumi packages; tsrs is the compiler",
         );
+      }
+      const replacedBy = REPLACED[dep];
+      if (replacedBy !== undefined) {
+        f("pins/toolchain-deps", pkg.dir, `\`${dep}\` is not used: ${replacedBy}`);
       }
       if (dep === "bun-types" || dep === "@types/bun") {
         bunTypes.add(dep);
@@ -248,6 +258,30 @@ const tsconfigRules = (repo: Repo): Finding[] => {
         rule: "tsconfig/no-ignore-effect-warnings",
         where: rel,
         message: "`ignoreEffectWarningsInTscExitCode: true` lets Effect warnings pass the gate",
+      });
+    }
+  }
+  // Without the mapper tsrs never reads a `.astro` file, and typecheck passes on none of them.
+  // It lives in its own file because oxlint's type-aware lint rejects a tsconfig with
+  // `contentMappers`: tsrs needs `--runExternalCode` for them, and oxlint cannot pass it.
+  for (const pkg of [repo.rootPkg, ...repo.workspaces]) {
+    if (pkg.toolchain !== "astro") {
+      continue;
+    }
+    const p = join(pkg.abs, "tsconfig.astro.json");
+    const mappers: { package?: string; extensions?: string[] }[] = existsSync(p)
+      ? ((readJsonc(p) as any).contentMappers ?? [])
+      : [];
+    if (
+      !mappers.some(
+        (m) => m.package === "@astrojs/ts-content-mapper" && m.extensions?.includes(".astro"),
+      )
+    ) {
+      out.push({
+        rule: "tsconfig/astro-content-mapper",
+        where: relative(repo.root, p),
+        message:
+          'no `contentMappers` entry `{ package: "@astrojs/ts-content-mapper", extensions: [".astro"] }`; tsrs skips `.astro` files',
       });
     }
   }

@@ -11,3 +11,4 @@ The base is `tsconfig.base.json` in a workspace repo and `tsconfig.json` otherwi
 | `tsconfig/extends-base`              | Each `oxc` or `vite-plus` package has a `tsconfig.json` that extends the base.                                                      |
 | `tsconfig/one-per-package`           | No `tsconfig.*.json` beside a package's `tsconfig.json`.                                                                            |
 | `tsconfig/no-ignore-effect-warnings` | No tsconfig sets `ignoreEffectWarningsInTscExitCode: true`.                                                                         |
+| `tsconfig/astro-content-mapper`      | Each `astro` package has a `tsconfig.astro.json` with a `contentMappers` entry for `@astrojs/ts-content-mapper` on `.astro`.        |
