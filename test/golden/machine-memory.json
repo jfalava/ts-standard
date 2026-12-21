@@ -1,5 +1,12 @@
 {
   "errors": [
+    ["scripts/typecheck", "docs", "typecheck"],
+    ["scripts/lint-body", "docs", "lint"],
+    ["pins/toolchain-deps", "docs", null],
+    ["pins/toolchain-deps", "docs", null],
+    ["pins/toolchain-deps", "docs", null],
+    ["pins/toolchain-deps", "docs", null],
+    ["tsconfig/astro-content-mapper", "docs/tsconfig.astro.json", null],
     ["lint/pending", "contract:vitest/no-conditional-expect", null],
     ["lint/pending", "contract:vitest/require-mock-type-parameters", null],
     ["lint/pending", "contract:vitest/valid-expect", null],

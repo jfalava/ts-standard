@@ -1,5 +1,12 @@
 {
   "errors": [
+    ["scripts/typecheck", "docs", "typecheck"],
+    ["scripts/lint-body", "docs", "lint"],
+    ["pins/toolchain-deps", "docs", null],
+    ["pins/toolchain-deps", "docs", null],
+    ["pins/toolchain-deps", "docs", null],
+    ["pins/toolchain-deps", "docs", null],
+    ["tsconfig/astro-content-mapper", "docs/tsconfig.astro.json", null],
     ["lint/react", "admin:react", null],
     ["lint/react", "docs:react", null],
     ["lint/react", "iac:react", null],

@@ -50,6 +50,33 @@ const replaceIn = (path: string, from: string, to: string): void => {
   writeFileSync(path, text.replace(from, to));
 };
 
+const ASTRO_MAPPER = { package: "@astrojs/ts-content-mapper", extensions: [".astro"] };
+
+/**
+ * The repo copies with Astro docs predate the content mapper: their `docs` type checks with
+ * `astro check` and lints with ESLint. A test that needs one to pass clean moves it to tsrs and
+ * oxlint first, as the repo does on upgrade.
+ */
+const migrateAstro = (dir: string, mapper: object = ASTRO_MAPPER): void => {
+  const path = join(dir, "docs/package.json");
+  const pkg = JSON.parse(readFileSync(path, "utf8"));
+  delete pkg.scripts["lint:astro"];
+  delete pkg.scripts["lint:astro:fix"];
+  pkg.scripts.lint = "bun run lint:oxlint && bun run lint:docs";
+  pkg.scripts["lint:fix"] = "bun run lint:oxlint:fix && bun run lint:docs:fix";
+  pkg.scripts.typecheck =
+    "astro sync && effect-tsgo tsrs -p tsconfig.astro.json --noEmit --runExternalCode";
+  for (const dep of ["@astrojs/check", "eslint", "prettier", "typescript"]) {
+    delete pkg.devDependencies[dep];
+  }
+  pkg.devDependencies["@astrojs/ts-content-mapper"] = "0.2.1";
+  writeFileSync(path, JSON.stringify(pkg));
+  writeFileSync(
+    join(dir, "docs/tsconfig.astro.json"),
+    JSON.stringify({ extends: "./tsconfig.json", contentMappers: [mapper] }),
+  );
+};
+
 /**
  * The repo copies predate `lint/react` and load oxlint's `react` plugin without depending on
  * `react`. A test that needs one to pass clean drops the plugin first, as the repo does on upgrade.
@@ -316,6 +343,41 @@ test("pins/bunfig excludes the Bun types package the repo depends on", async () 
   expect(
     result.errors.filter((f) => f.rule.startsWith("pins/")).map((f) => [f.rule, f.message]),
   ).toEqual([["pins/bunfig", "`minimumReleaseAgeExcludes` lacks @types/bun"]]);
+});
+
+// manifold's docs as the repo migrates them; its golden holds the findings for the old form.
+describe("astro: tsrs type checks .astro files through the content mapper", () => {
+  const migrate = (mapper: object) => (dir: string) => migrateAstro(dir, mapper);
+  const docs = (result: Result) =>
+    rows(result.errors).filter(([, where]) => where.startsWith("docs") && !where.includes(":"));
+
+  test("the migrated package passes", async () => {
+    expect(docs(await variant(join("repos", "manifold"), migrate(ASTRO_MAPPER)))).toEqual([]);
+  });
+
+  test("a mapper for other files leaves .astro unchecked", async () => {
+    const result = await variant(
+      join("repos", "manifold"),
+      migrate({ ...ASTRO_MAPPER, extensions: [".vue"] }),
+    );
+    expect(docs(result)).toEqual([
+      ["tsconfig/astro-content-mapper", "docs/tsconfig.astro.json", null],
+    ]);
+  });
+
+  test("the tools the mapper replaces are toolchain-deps findings", async () => {
+    const result = await variant(join("repos", "manifold"), (dir) => {
+      migrate(ASTRO_MAPPER)(dir);
+      replaceIn(
+        join(dir, "docs/package.json"),
+        '"devDependencies":{',
+        '"devDependencies":{"eslint":"10.16.0",',
+      );
+    });
+    expect(result.errors.filter((f) => f.where === "docs").map((f) => f.message)).toEqual([
+      "`eslint` is not used: oxlint lints `.astro` frontmatter and scripts",
+    ]);
+  });
 });
 
 // Each case edits one thing in a repo that passes, so the findings below have one cause.
@@ -800,6 +862,7 @@ describe("ci.branches and release.branch", () => {
 describe("architecture: a root ARCHITECTURE.md stays a current map", () => {
   const withDoc = (doc: string, agents?: string) => (dir: string) => {
     dropReact(dir);
+    migrateAstro(dir);
     writeFileSync(
       join(dir, "Cargo.toml"),
       '[workspace]\nmembers = ["crates/*"]\nexclude = ["crates/py"]\n',

@@ -130,7 +130,10 @@ export const scriptRules = (repo: Repo): Finding[] => {
     const typecheck = {
       oxc: "effect-tsgo tsrs --noEmit",
       "vite-plus": "vp check --no-fmt --no-lint",
-      astro: "astro check",
+      // `astro sync` writes the git-ignored `.astro/` types a fresh clone lacks.
+      // tsconfig.astro.json adds the `.astro` content mapper, external code tsrs runs only
+      // with `--runExternalCode`.
+      astro: "astro sync && effect-tsgo tsrs -p tsconfig.astro.json --noEmit --runExternalCode",
       pulumi: "tsc --noEmit",
     }[pkg.toolchain];
     if (s.typecheck !== undefined && s.typecheck !== typecheck) {
@@ -144,13 +147,13 @@ export const scriptRules = (repo: Repo): Finding[] => {
     if (
       pkg.toolchain === "astro" &&
       s.lint !== undefined &&
-      s.lint !== "bun run lint:oxlint && bun run lint:astro && bun run lint:docs"
+      s.lint !== "bun run lint:oxlint && bun run lint:docs"
     ) {
       f(
         "scripts/lint-body",
         pkg,
         "lint",
-        `Astro docs lint is \`bun run lint:oxlint && bun run lint:astro && bun run lint:docs\`; got \`${s.lint}\``,
+        `Astro docs lint is \`bun run lint:oxlint && bun run lint:docs\`; got \`${s.lint}\``,
       );
     }
     if (s.lint !== undefined && (pkg.toolchain === "oxc" || pkg.toolchain === "astro")) {
