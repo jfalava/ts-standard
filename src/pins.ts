@@ -27,15 +27,6 @@ const REPLACED: Readonly<Record<string, string>> = {
   prettier: "oxfmt formats, `.astro` files included",
   "@astrojs/check": "tsrs type checks `.astro` files through `@astrojs/ts-content-mapper`",
 };
-const TSGO_PLATFORMS = [
-  "darwin-arm64",
-  "darwin-x64",
-  "linux-arm",
-  "linux-arm64",
-  "linux-x64",
-  "win32-arm64",
-  "win32-x64",
-].map((p) => `@effect/tsgo-${p}`);
 const STRICT_FLAGS = [
   "strict",
   "noUncheckedIndexedAccess",
@@ -171,9 +162,7 @@ export const pinRules = (repo: Repo): Finding[] => {
     }
     const excludes: string[] = install.minimumReleaseAgeExcludes ?? [];
     // pins/bun-types holds the Bun types at the packageManager version, which can be a day old.
-    const missing = ["@effect/tsgo", ...TSGO_PLATFORMS, ...bunTypes].filter(
-      (p) => !excludes.includes(p),
-    );
+    const missing = [...bunTypes].filter((p) => !excludes.includes(p));
     // Without it a new release of this package waits a day to install. Bun matches these by
     // exact name: a scope glob such as `@jfalava/*` excludes nothing.
     if (!excludes.includes("@jfalava/ts-standard")) {
