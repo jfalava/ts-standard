@@ -10,7 +10,7 @@
       "build": {
         "@cloudflare/oxlint-config": "0.3.0",
         "@effect/tsgo": "0.79.0",
-        "@jfalava/ts-standard": "0.7.1",
+        "@jfalava/ts-standard": "0.8.0",
         "vite-plus": "1.11.1"
       },
       "types": {
