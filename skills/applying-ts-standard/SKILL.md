@@ -85,6 +85,7 @@ Public repos gate on GitHub. Copy `reference/ci.yml` from the ts-standard packag
 
 - Pin every action to a 40-character SHA with a `# v<version>` comment, and add `.github/dependabot.yml` with a `github-actions` entry so the pins move.
 - Every workflow has top-level `permissions`, a `concurrency` group and `timeout-minutes` on each job. `run:` steps call bun only as `bun install --frozen-lockfile` or `bun run <script>`.
+- No workflow caches `~/.bun/install/cache`: restoring and saving it takes longer than a cold install. The checker reports the step in `ci.yml` only, so remove it from `release.yml` by hand.
 - `release.yml` triggers on tags `v*` only. Release tags are plain `v<version>`, monorepos included; there is no `cli-v` or other prefix. It checks the tag against the released package's version (`test "${GITHUB_REF_NAME#v}" = "$(jq -r .version package.json)"`), runs `bun run check`, builds with the `build:<target>` scripts in a matrix, and deploys nothing.
 - A repo with a release branch releases from it: the version bump lands on `main`, a pull request from `main` into the branch is merged with a merge commit, and the tag goes on that merge commit. Declare `release: { branch: "stable" }`, and in the release workflow's first job check out with `fetch-depth: 0` and fail unless `git merge-base --is-ancestor HEAD origin/stable`. A tag pushed before the merge fails; re-run the workflow once it is merged.
 
