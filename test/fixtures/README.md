@@ -18,6 +18,8 @@ Each `standard.config.ts` is the repo's own, importing `defineStandard` from `sr
 
 The repo copies loaded anti-slop's Effect plugin, which ts-standard no longer ships; their configs drop it, as each repo does on upgrade, and `lint/effect` tests add it back.
 
+The workflows of the repo copies, `drift-package` and `warn-only` restored `~/.bun/install/cache` with `actions/cache`, which `reference/ci.yml` no longer does; the step is removed from them, as each repo does on upgrade.
+
 `oxlint/` is a file with one finding for each published anti-slop rule, linted by `test/oxlint.test.ts` through the built plugins. `oxlint/jsx/` is a Solid component and an Effect `Tag.use` call; the same test lints them with the `base` of `examples/workspace/oxlint.config.ts`, which reports only `jsx-a11y`, and with `base` plus its `react` export, which adds the React rules.
 
 The repo copies predate `lint/react`, so their goldens list it for every linted package, since each loads oxlint's `react` plugin and none depends on `react` except `manifold/admin`. Tests that need lazyotp or clanka clean drop the plugin first (`dropReact` in `test/check.test.ts`). `drift-package`, `drift-workspace` and `warn-only` drop it in their own configs.
