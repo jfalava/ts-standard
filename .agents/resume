@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Checks that .agents/setup's Bun and dependencies are in place each time an Amp orb wakes.
+# Amp waits at most 10 seconds for it, so it installs nothing.
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+bun="$HOME/.local/bin/bun"
+version="$(jq -r '.packageManager | ltrimstr("bun@")' package.json)"
+if [[ "$("$bun" --version 2>/dev/null)" != "$version" ]]; then
+  echo "Bun $version is missing from ~/.local/bin; run .agents/setup to install it." >&2
+  exit 1
+fi
+
+# `prepare` runs this binary, and an unfinished install can leave node_modules without it.
+if [[ ! -x node_modules/.bin/effect-tsgo ]]; then
+  echo "Dependencies are missing; run .agents/setup to install them." >&2
+  exit 1
+fi
+
+echo "Orb ready: Bun $version and dependencies are installed."
